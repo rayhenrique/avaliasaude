@@ -22,6 +22,8 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -241,5 +243,110 @@ class InstitutionalQuestionnaireTest extends TestCase
         $this->assertDatabaseEmpty('evaluations');
         $this->assertDatabaseEmpty('evaluation_questionnaires');
         $this->assertDatabaseEmpty('evaluation_answers');
+    }
+
+    public function test_migration_runs_idempotently_under_mysql_only_full_group_by_with_all_questionnaire_scopes(): void
+    {
+        $mode = (string) DB::selectOne('SELECT @@session.sql_mode AS mode')->mode;
+        $this->assertStringContainsString('ONLY_FULL_GROUP_BY', $mode);
+
+        $department = Department::factory()->create();
+        $job = JobTitle::factory()->create();
+
+        EvaluationTemplate::factory()->standard()->create(['is_active' => true, 'deleted_at' => now()]);
+        EvaluationTemplate::factory()->standard()->create(['is_active' => true]);
+        EvaluationTemplate::factory()->standard()->create(['is_active' => false]);
+
+        EvaluationTemplate::factory()->for($department)->create(['job_title_id' => null, 'is_active' => true]);
+        EvaluationTemplate::factory()->for($department)->create(['job_title_id' => null, 'is_active' => false]);
+        EvaluationTemplate::factory()->for($job)->create(['department_id' => null, 'is_active' => true]);
+        EvaluationTemplate::factory()->for($job)->for($department)->create(['is_active' => true]);
+        EvaluationTemplate::factory()->for($job)->for($department)->create(['is_active' => false]);
+
+        $migration = require database_path('migrations/2026_12_02_151719_add_institutional_questionnaires.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertTrue(Schema::hasIndex('evaluation_templates', 'uq_active_template_scope'));
+        $this->assertTrue(Schema::hasTable('evaluation_configuration'));
+        $this->assertTrue(Schema::hasTable('evaluation_questionnaires'));
+        $this->assertTrue(Schema::hasColumn('evaluation_answers', 'evaluation_questionnaire_id'));
+        $this->assertTrue(Schema::hasColumn('evaluation_answers', 'question_order_snapshot'));
+        $this->assertDatabaseCount('evaluation_configuration', 1);
+    }
+
+    #[DataProvider('duplicateActiveScopeCases')]
+    public function test_migration_duplicate_detector_blocks_each_duplicate_active_scope_under_only_full_group_by(?int $jobTitleId, ?int $departmentId): void
+    {
+        $mode = (string) DB::selectOne('SELECT @@session.sql_mode AS mode')->mode;
+        $this->assertStringContainsString('ONLY_FULL_GROUP_BY', $mode);
+
+        $first = DB::query()->selectRaw(
+            '1 as id, ? as job_title_id, ? as department_id, 1 as is_active, null as deleted_at',
+            [$jobTitleId, $departmentId],
+        );
+        $second = DB::query()->selectRaw(
+            '2 as id, ? as job_title_id, ? as department_id, 1 as is_active, null as deleted_at',
+            [$jobTitleId, $departmentId],
+        );
+        $inactiveSameScope = DB::query()->selectRaw(
+            '3 as id, ? as job_title_id, ? as department_id, 0 as is_active, null as deleted_at',
+            [$jobTitleId, $departmentId],
+        );
+        $deletedSameScope = DB::query()->selectRaw(
+            '4 as id, ? as job_title_id, ? as department_id, 1 as is_active, ? as deleted_at',
+            [$jobTitleId, $departmentId, now()->toDateTimeString()],
+        );
+
+        $migration = require database_path('migrations/2026_12_02_151719_add_institutional_questionnaires.php');
+
+        $validDataset = DB::query()->fromSub(
+            (clone $first)->unionAll($inactiveSameScope)->unionAll($deletedSameScope),
+            'evaluation_templates',
+        );
+        $migration->assertNoActiveScopeDuplicates($validDataset);
+
+        $duplicateDataset = DB::query()->fromSub($first->unionAll($second), 'evaluation_templates');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Regularize os questionários ativos com escopo duplicado antes de aplicar a Fase 10B.');
+        $migration->assertNoActiveScopeDuplicates($duplicateDataset);
+    }
+
+    /** @return array<string, array{0: ?int, 1: ?int}> */
+    public static function duplicateActiveScopeCases(): array
+    {
+        return [
+            'padrão institucional (geral)' => [null, null],
+            'específico por setor' => [null, 10],
+            'específico por cargo' => [20, null],
+            'específico por setor e cargo' => [20, 10],
+        ];
+    }
+
+    public function test_complementary_resolution_prioritizes_exact_sector_and_job_over_individual_complements(): void
+    {
+        $employee = Employee::factory()->create();
+        $cycle = EvaluationCycle::factory()->create(['status' => CycleStatus::Open]);
+        $standard = EvaluationTemplate::factory()->standard()->has(TemplateQuestion::factory(), 'questions')->create();
+        $bySector = EvaluationTemplate::factory()->for($employee->department)->has(TemplateQuestion::factory(), 'questions')->create(['job_title_id' => null]);
+        $byJob = EvaluationTemplate::factory()->for($employee->jobTitle)->has(TemplateQuestion::factory(), 'questions')->create(['department_id' => null]);
+        $actor = User::factory()->create(['role' => UserRole::Superadmin]);
+
+        $this->actingAs($actor)->getJson(route('evaluations.questionnaire', [$cycle, $employee]))
+            ->assertOk()
+            ->assertJsonCount(3, 'questionnaires')
+            ->assertJsonPath('questionnaires.0.id', $standard->id)
+            ->assertJsonPath('questionnaires.1.id', $bySector->id)
+            ->assertJsonPath('questionnaires.2.id', $byJob->id);
+
+        $exact = EvaluationTemplate::factory()->for($employee->jobTitle)->for($employee->department)
+            ->has(TemplateQuestion::factory(), 'questions')
+            ->create();
+
+        $this->getJson(route('evaluations.questionnaire', [$cycle, $employee]))
+            ->assertOk()
+            ->assertJsonCount(2, 'questionnaires')
+            ->assertJsonPath('questionnaires.0.id', $standard->id)
+            ->assertJsonPath('questionnaires.1.id', $exact->id);
     }
 }
