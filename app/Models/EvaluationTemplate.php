@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\QuestionnaireType;
 use Database\Factories\EvaluationTemplateFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,12 +25,27 @@ class EvaluationTemplate extends Model
         'created_by',
     ];
 
+    protected $hidden = ['active_job_scope', 'active_department_scope'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    public function questionnaireType(): QuestionnaireType
+    {
+        return $this->job_title_id === null && $this->department_id === null
+            ? QuestionnaireType::Standard
+            : QuestionnaireType::Complementary;
+    }
+
+    /** @return HasMany<TemplateQuestion, $this> */
+    public function activeQuestions(): HasMany
+    {
+        return $this->questions()->where('is_active', true)->orderBy('sort_order')->orderBy('id');
     }
 
     /** @return BelongsTo<JobTitle, $this> */

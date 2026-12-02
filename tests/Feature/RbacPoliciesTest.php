@@ -70,7 +70,7 @@ class RbacPoliciesTest extends TestCase
             'approval_status' => ApprovalStatus::Pending,
         ]);
         $belongsToDepartment = $role === UserRole::Coordenador;
-        $actor = User::factory()->make([
+        $actor = User::factory()->create([
             'role' => $role,
             'department_id' => $belongsToDepartment ? $department->id : null,
         ]);
@@ -83,7 +83,7 @@ class RbacPoliciesTest extends TestCase
             ['viewAny', User::class, $role === UserRole::Superadmin],
             ['approve', $pending, $role === UserRole::Superadmin],
             ['reject', $pending, $role === UserRole::Superadmin],
-            ['viewAny', Department::class, $manageTemplatesAndCycles],
+            ['viewAny', Department::class, true],
             ['view', $department, true],
             ['create', Department::class, $manageBase],
             ['update', $department, $manageBase],
@@ -142,25 +142,25 @@ class RbacPoliciesTest extends TestCase
         $own = Employee::factory()->for($department)->create();
         $other = Employee::factory()->create();
         $cycle = EvaluationCycle::factory()->make(['status' => CycleStatus::Open]);
-        $actor = User::factory()->for($department)->make(['role' => UserRole::Coordenador]);
+        $actor = User::factory()->for($department)->create(['role' => UserRole::Coordenador]);
         $gate = Gate::forUser($actor);
 
         $this->assertFalse($gate->allows('view', $other->department));
-        $this->assertFalse($gate->allows('viewAny', Employee::class));
+        $this->assertTrue($gate->allows('viewAny', Employee::class));
         $this->assertFalse($gate->allows('viewAny', [Employee::class, $other->department_id]));
         $this->assertFalse($gate->allows('view', $other));
-        $this->assertFalse($gate->allows('create', Employee::class));
+        $this->assertTrue($gate->allows('create', Employee::class));
         $this->assertFalse($gate->allows('create', [Employee::class, $other->department_id]));
         $this->assertFalse($gate->allows('update', $own));
         $this->assertFalse($gate->allows('update', [$own, $other->department_id]));
         $this->assertFalse($gate->allows('update', [$other, $department->id]));
         $this->assertFalse($gate->allows('deactivate', $other));
         $this->assertFalse($gate->allows('create', [Evaluation::class, $other, $cycle]));
-        $this->assertFalse($gate->allows('viewAny', Evaluation::class));
-        $this->assertTrue($gate->allows('view', new Evaluation(['department_id' => $department->id])));
+        $this->assertTrue($gate->allows('viewAny', Evaluation::class));
+        $this->assertTrue($gate->allows('view', new Evaluation(['department_id' => $department->id, 'employee_id' => $own->id])));
         $this->assertFalse($gate->allows('view', new Evaluation(['department_id' => $other->department_id])));
 
-        $actor->department_id = null;
+        $actor->coordinatorDepartments()->detach($department->id);
         $this->assertFalse($gate->allows('view', $own));
         $this->assertFalse($gate->allows('create', [Evaluation::class, $own, $cycle]));
     }
@@ -168,7 +168,7 @@ class RbacPoliciesTest extends TestCase
     public function test_evaluations_require_an_active_employee_and_an_open_cycle(): void
     {
         $employee = Employee::factory()->create();
-        $actor = User::factory()->for($employee->department)->make(['role' => UserRole::Coordenador]);
+        $actor = User::factory()->for($employee->department)->create(['role' => UserRole::Coordenador]);
         $gate = Gate::forUser($actor);
         $cycle = EvaluationCycle::factory()->make(['status' => CycleStatus::Open]);
 

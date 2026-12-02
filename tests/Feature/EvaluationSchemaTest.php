@@ -82,13 +82,15 @@ class EvaluationSchemaTest extends TestCase
         $this->assertSame(['evaluation_cycle_id', 'employee_id'], $indexColumns['uq_cycle_employee'] ?? null);
     }
 
-    public function test_answers_keep_the_question_snapshot_and_cascade_only_on_evaluation_deletion(): void
+    public function test_answers_keep_question_snapshots_and_can_belong_to_an_archived_questionnaire(): void
     {
         $this->assertColumns('evaluation_answers', [
             'id' => ['bigint unsigned', false, null, true],
             'evaluation_id' => ['bigint unsigned', false, null, false],
+            'evaluation_questionnaire_id' => ['bigint unsigned', true, null, false],
             'template_question_id' => ['bigint unsigned', true, null, false],
             'question_text_snapshot' => ['text', false, null, false],
+            'question_order_snapshot' => ['smallint unsigned', true, null, false],
             'score' => ['tinyint unsigned', false, null, false],
             'created_at' => ['timestamp', true, null, false],
             'updated_at' => ['timestamp', true, null, false],
@@ -97,12 +99,33 @@ class EvaluationSchemaTest extends TestCase
         $this->assertIndexes('evaluation_answers', [
             'id' => [true, true],
             'evaluation_id' => [false, false],
+            'evaluation_questionnaire_id' => [false, false],
             'template_question_id' => [false, false],
         ]);
 
         $this->assertForeignKeys('evaluation_answers', [
             'evaluation_id' => ['evaluations', 'cascade'],
+            'evaluation_questionnaire_id' => ['evaluation_questionnaires', 'cascade'],
             'template_question_id' => ['template_questions', 'set null'],
+        ]);
+
+        $this->assertColumns('evaluation_questionnaires', [
+            'id' => ['bigint unsigned', false, null, true],
+            'evaluation_id' => ['bigint unsigned', false, null, false],
+            'evaluation_template_id' => ['bigint unsigned', false, null, false],
+            'title_snapshot' => ['varchar(160)', false, null, false],
+            'type' => ['varchar(20)', false, null, false],
+            'position' => ['tinyint unsigned', false, null, false],
+            'average_score' => ['decimal(4,2)', true, null, false],
+        ]);
+        $this->assertIndexes('evaluation_questionnaires', [
+            'id' => [true, true],
+            'evaluation_id,evaluation_template_id' => [true, false],
+            'evaluation_template_id' => [false, false],
+        ]);
+        $this->assertForeignKeys('evaluation_questionnaires', [
+            'evaluation_id' => ['evaluations', 'cascade'],
+            'evaluation_template_id' => ['evaluation_templates', 'restrict'],
         ]);
     }
 
@@ -118,7 +141,9 @@ class EvaluationSchemaTest extends TestCase
             'evaluation_templates',
             'template_questions',
             'evaluation_cycles',
+            'evaluation_configuration',
             'evaluations',
+            'evaluation_questionnaires',
             'evaluation_answers',
         ] as $table) {
             $this->assertSame('InnoDB', $engines[$table] ?? null, $table);
@@ -129,6 +154,7 @@ class EvaluationSchemaTest extends TestCase
     {
         $this->assertDatabaseEmpty('evaluation_cycles');
         $this->assertDatabaseEmpty('evaluations');
+        $this->assertDatabaseEmpty('evaluation_questionnaires');
         $this->assertDatabaseEmpty('evaluation_answers');
     }
 

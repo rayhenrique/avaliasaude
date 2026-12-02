@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\EvaluationClassification;
-use App\Enums\UserRole;
 use App\Models\Evaluation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,12 +13,7 @@ class ReportRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('viewAny', [Evaluation::class, $this->departmentScope()]);
-    }
-
-    public function departmentScope(): ?int
-    {
-        return $this->user()->role === UserRole::Coordenador ? $this->user()->department_id : null;
+        return $this->user()->can('viewAny', Evaluation::class);
     }
 
     /** @return array<string, list<mixed>> */

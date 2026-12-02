@@ -39,10 +39,14 @@ class CoordinatorRegistrationTest extends TestCase
         $this->assertNull($user->approved_at);
         $this->assertNull($user->rejection_reason);
         $this->assertTrue($department->is($user->department));
+        $this->assertDatabaseHas('coordinator_department', [
+            'user_id' => $user->id, 'department_id' => $department->id, 'assigned_by' => null,
+        ]);
         $this->assertTrue(Hash::check('password-for-test', $user->password));
         $this->assertAuthenticatedAs($user);
         $this->assertNotSame($previousId, $session->getId());
         $this->get(route('dashboard'))->assertRedirectToRoute('approval.status');
+        $this->getJson(route('departments.index'))->assertForbidden();
     }
 
     public function test_registration_treats_a_hash_shaped_password_as_plain_text(): void
@@ -93,8 +97,10 @@ class CoordinatorRegistrationTest extends TestCase
             'approved_at' => null,
             'rejection_reason' => 'Tentativa de alteração',
             'is_active' => false,
+            'department_ids' => [$department->id],
+            'assigned_by' => null,
         ])->assertUnprocessable()->assertJsonValidationErrors([
-            'role', 'approval_status', 'approved_by', 'approved_at', 'rejection_reason', 'is_active',
+            'role', 'approval_status', 'approved_by', 'approved_at', 'rejection_reason', 'is_active', 'department_ids', 'assigned_by',
         ]);
 
         $this->assertGuest();

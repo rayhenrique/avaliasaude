@@ -7,6 +7,7 @@ namespace App\Models;
 use Database\Factories\DepartmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -33,6 +34,13 @@ class Department extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function coordinators(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'coordinator_department')
+            ->withPivot('assigned_by')->withTimestamps();
     }
 
     /** @return HasMany<Employee, $this> */

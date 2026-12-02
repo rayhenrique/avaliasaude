@@ -73,21 +73,26 @@ class QuestionnaireWorkflowTest extends TestCase
             ->postJson(route('templates.duplicate', $source), $data)->assertForbidden();
     }
 
-    public function test_resolver_prefers_the_active_specific_template_then_falls_back_to_general_or_absence(): void
+    public function test_resolver_always_includes_standard_and_prefers_the_exact_match_over_combining_individual_scopes(): void
     {
         $employee = Employee::factory()->create();
         $resolver = app(TemplateResolverService::class);
-        $this->assertNull($resolver->resolve($employee));
+        $standard = EvaluationTemplate::factory()->standard()->has(TemplateQuestion::factory(), 'questions')->create();
+        EvaluationTemplate::factory()->for(Department::factory())->for($employee->jobTitle)->create();
+        $this->assertSame([$standard->id], $resolver->resolve($employee)->modelKeys());
 
-        $general = EvaluationTemplate::factory()->for($employee->jobTitle)->create();
-        $specific = EvaluationTemplate::factory()->for($employee->jobTitle)->for($employee->department)->create();
-        $this->assertTrue($specific->is($resolver->resolve($employee)));
-        $specific->update(['is_active' => false]);
-        $this->assertTrue($general->is($resolver->resolve($employee)));
-        $specific->update(['is_active' => true]);
-        $specific->delete();
-        $this->assertTrue($general->is($resolver->resolve($employee)));
-        $general->delete();
-        $this->assertNull($resolver->resolve($employee));
+        $bySector = EvaluationTemplate::factory()->for($employee->department)->create(['job_title_id' => null]);
+        $this->assertSame([$standard->id, $bySector->id], $resolver->resolve($employee)->modelKeys());
+        $bySector->update(['is_active' => false]);
+
+        $byJob = EvaluationTemplate::factory()->for($employee->jobTitle)->create();
+        $this->assertSame([$standard->id, $byJob->id], $resolver->resolve($employee)->modelKeys());
+        $bySector->update(['is_active' => true]);
+        $this->assertSame([$standard->id, $bySector->id, $byJob->id], $resolver->resolve($employee)->modelKeys());
+
+        $exact = EvaluationTemplate::factory()->for($employee->jobTitle)->for($employee->department)->create();
+        $this->assertSame([$standard->id, $exact->id], $resolver->resolve($employee)->modelKeys());
+        $exact->delete();
+        $this->assertSame([$standard->id, $bySector->id, $byJob->id], $resolver->resolve($employee)->modelKeys());
     }
 }

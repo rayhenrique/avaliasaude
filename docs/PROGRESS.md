@@ -433,3 +433,66 @@ A entrega usou o schema existente. O versionamento automático, a sincronizaçã
 - Executar a sincronização real na VPS somente após o próximo deploy autorizado. Enquanto isso, o sistema continua dependendo do comando manual `php artisan releases:sync <tag>`.
 - A sincronização usa a API pública do GitHub; se houver limite de requisições ou indisponibilidade, repetir o comando depois. O site não é derrubado por essa falha.
 - Releases cadastradas manualmente e publicadas pelo Superadmin continuam visíveis, pois a publicação manual é uma ação administrativa explícita. O fluxo automático não cria novidades apenas com a publicação no GitHub.
+
+## Fase 10A — Coordenadores com múltiplos setores (concluída em 02/12/2026)
+
+O Superadmin pode consultar, adicionar e remover setores no módulo **Usuários**, selecionar o principal entre os setores vinculados e confirmar a alteração. Na tela de funcionários, o coordenador pode escolher um setor autorizado no cadastro. A edição mantém o setor do funcionário.
+
+- A migration `2026_12_02_145833_create_coordinator_department_table.php` cria a tabela intermediária em InnoDB, com chave primária composta por usuário e setor, três chaves estrangeiras, autor opcional e timestamps. O preenchimento inicial associa cada coordenador legado ao setor principal existente. Cadastros sem setor continuam sem associação até a regularização.
+- `User::coordinatorDepartments()` e `Department::coordinators()` representam os vínculos. `users.department_id` identifica o principal. A autorização consulta os vínculos atuais e considera setores ativos e não excluídos logicamente. O cadastro público mantém o status pendente e registra o vínculo inicial sem autor administrativo. A troca de perfil remove os vínculos de coordenador na mesma transação.
+- As rotas existentes de usuários aceitam `department_ids` na criação e edição de coordenadores. A lista enviada substitui os vínculos anteriores e deve incluir o setor principal. Uma edição parcial que omite a lista preserva os vínculos existentes.
+- A proteção foi aplicada a `/departments`, `/employees`, `/cycles/{cycle}/eligible-employees`, questionário e envio de avaliação, `/evaluations`, `/dashboard` e `/reports`, inclusive histórico, opções e CSV. Após uma transferência, o coordenador só vê a avaliação se tiver acesso ao setor atual do funcionário e ao setor registrado no momento da avaliação. As avaliações e respostas ficam preservadas para os perfis autorizados.
+
+### Arquivos
+
+- **Criados** — `database/migrations/2026_12_02_145833_create_coordinator_department_table.php`, `app/Services/EmployeeManagementService.php` e `tests/Feature/CoordinatorDepartmentsTest.php`.
+- **Backend** — models `User`, `Department` e `Evaluation`; policies `AccessPolicy`, `EmployeePolicy` e `EvaluationPolicy`; controllers `RegisteredCoordinatorController`, `DashboardController`, `DepartmentController`, `EmployeeController`, `EvaluationController`, `PanelPageController`, `ReportController` e `UserController`; requests `RegisterCoordinatorRequest`, `DashboardRequest`, `EmployeeRequest`, `ReportRequest` e `UserRequest`; serviços `EvaluationSubmissionService` e `UserManagementService`; navegação `PanelNavigation`.
+- **Interface** — `resources/js/panel-records.js`, `resources/js/panel-users.js`, `resources/views/panel/record-editor.blade.php` e `resources/views/panel/users.blade.php`.
+- **Fixtures e testes existentes** — `UserFactory`, `CoordinatorApprovalWorkflowTest`, `CoordinatorRegistrationTest`, `EvaluationWorkflowTest`, `PhaseFiveInterfaceTest` e `RbacPoliciesTest`.
+
+### Validação
+
+| Verificação | Resultado |
+| --- | --- |
+| PHPUnit completo com PHP 8.4.15 | 245 testes e 2.152 asserções, zero falhas |
+| Testes novos | 11 testes e 139 asserções, incluindo chaves estrangeiras, backfill, permissões, vigência dos vínculos e preservação do histórico |
+| Regressão específica da Fase 9 | 20 testes e 103 asserções, zero falhas |
+| Pint, sintaxe PHP e rotas | Aprovados |
+| Composer validate e audit | Aprovados, sem avisos de vulnerabilidade |
+| Build do Vite | Aprovado |
+| Chrome em desktop e celular | Fluxo de adicionar, remover, trocar o principal e confirmar exercitado na tela com respostas HTTP simuladas. Sem rolagem horizontal nem erros de console no fluxo verificado |
+| MySQL 8.4.7 | Migration validada em `avaliasaude_test`. Tabela InnoDB, três chaves estrangeiras e zero registros residuais nas tabelas verificadas |
+| `git diff --check` | Aprovado |
+
+O MySQL local usou MyISAM na primeira execução da migration. A tabela nova foi corrigida no schema isolado, e a migration declara InnoDB explicitamente. A Fase 9, os arquivos de deploy e as configurações de isolamento dos testes foram preservados. A aplicação da migration fora do banco de testes fica para uma implantação autorizada.
+
+## Fase 10B — Questionário institucional e complementares (concluída em 02/12/2026)
+
+- O padrão institucional ativo é obrigatório e tem setor e cargo nulos. A aplicação inclui o complementar ativo para a combinação exata de setor e cargo do funcionário. Quando a combinação não existe, inclui os complementares individuais disponíveis. Cada escopo admite um modelo ativo.
+- O envio exige todas as perguntas ativas das partes atribuídas e grava uma única avaliação por funcionário e ciclo. A média oficial usa as respostas do padrão e mantém o arredondamento e as faixas anteriores. Cada complementar tem resultado próprio, sem classificação institucional. Um complementar sem perguntas ativas aparece sem média e não bloqueia o envio.
+- A migration incremental `2026_12_02_151719_add_institutional_questionnaires.php` torna o cargo opcional no modelo, cria o índice único de escopo ativo e adiciona `evaluation_questionnaires`, a referência de origem em `evaluation_answers` e a ordem arquivada da pergunta. `evaluation_configuration` contém a linha técnica que serializa a abertura ou o encerramento de ciclos e as alterações nos questionários.
+- Os detalhes históricos usam o ID, nome e tipo congelados de cada modelo, e o texto, ordem e nota de cada resposta. As médias e classificações antigas continuam como foram gravadas. O dashboard, os relatórios e o CSV continuam baseados nos resultados armazenados por avaliação.
+- O módulo **Questionários** exibe escopo, setor, cargo, quantidade e situação. A tela **Avaliar equipe** mostra a contagem e o progresso de cada parte e a prévia da média oficial. O histórico apresenta médias complementares separadas e identifica respostas legadas.
+
+### Arquivos da Fase 10B
+
+- **Criados** — `database/migrations/2026_12_02_151719_add_institutional_questionnaires.php`, `app/Enums/QuestionnaireType.php`, `app/Models/EvaluationQuestionnaire.php`, `app/Services/EvaluationCycleService.php` e `tests/Feature/InstitutionalQuestionnaireTest.php`.
+- **Backend** — `Evaluation`, `EvaluationAnswer`, `EvaluationTemplate`, `EvaluationTemplateRequest`, `EvaluationCycleController`, `EvaluationController`, `EvaluationTemplateController`, `TemplateQuestionController`, `TemplateResolverService`, `TemplateManagementService`, `TemplateDuplicatorService` e `EvaluationSubmissionService`.
+- **Interface** — `resources/js/panel-records.js`, `resources/js/panel-evaluation.js` e as views `module`, `record-editor`, `question-builder`, `evaluations` e `reports` em `resources/views/panel/`.
+- **Fixtures e testes existentes** — `EvaluationTemplateFactory`, `CoordinatorDepartmentsTest`, `DatabaseTextValidationTest`, `EmployeeAndQuestionnaireSchemaTest`, `EvaluationSchemaTest`, `EvaluationWorkflowTest`, `MvpAcceptanceTest` e `QuestionnaireWorkflowTest`.
+- **Documentação** — `PRD.md`, `DATABASE-SCHEMA.md`, `TASKS.md` e `PROGRESS.md`.
+
+### Validação
+
+| Verificação | Resultado |
+| --- | --- |
+| PHPUnit completo com PHP 8.4.15 | 253 testes, 2.300 asserções, zero falhas |
+| Casos novos da Fase 10B | 8 testes, 126 asserções. Cobrem falha parcial, unicidade de escopo, bloqueio concorrente, oficiais, histórico e complementares |
+| Regressões específicas das Fases 9 e 10A | 31 testes, 243 asserções |
+| Pint em modo de verificação, sintaxe PHP e rotas | Aprovados |
+| Composer validate e audit | Aprovados, sem avisos de vulnerabilidade |
+| Build do Vite e `git diff --check` | Aprovados |
+| Chrome em desktop e celular | Escopos, envio completo, média oficial e detalhes históricos exercitados com respostas HTTP simuladas. Sem erros de console ou rolagem horizontal no fluxo verificado |
+| MySQL 8.4.7 | Migration aplicada em `avaliasaude_test`. Tabelas verificadas sem registros residuais, com a linha técnica de configuração presente |
+
+A configuração institucional precisa ser cadastrada e ativada pela administração antes da abertura do primeiro ciclo. Se o ambiente de destino tiver um ciclo legado aberto, ele precisa ser encerrado antes de ativar os modelos da Fase 10B. A implantação não foi executada.

@@ -28,8 +28,8 @@ class EmployeePolicy extends AccessPolicy
     public function update(User $user, Employee $employee, ?int $departmentId = null): bool
     {
         return $this->allows($user, ...self::ADMIN_AND_HR)
-            || ($employee->is_active && $this->coordinatorInDepartment($user, $employee->department_id)
-                && $this->coordinatorInDepartment($user, $departmentId));
+            || ($employee->is_active && $departmentId === $employee->department_id
+                && $this->coordinatorInDepartment($user, $employee->department_id));
     }
 
     public function delete(User $user, Employee $employee): bool

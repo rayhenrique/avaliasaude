@@ -42,25 +42,34 @@
         <p class="mt-2 font-semibold text-slate-900" x-text="employee?.name ?? ''"></p>
         <x-ui.loading x-show="loadingQuestionnaire">Carregando questionário…</x-ui.loading>
         <x-ui.alert variant="error" class="mt-4" x-show="dialogProblem" x-text="dialogProblem"></x-ui.alert>
-        <template x-if="template?.questions?.length">
+        <template x-if="questionnaires.length">
             <form class="mt-4 grid gap-4" @submit.prevent="submit()">
-                <p class="text-sm" x-text="template.title"></p>
-                <template x-for="entry in template.questions" :key="entry.id">
-                    <div class="ui-card grid gap-2 p-4">
-                        <label class="ui-label break-words" :for="'score-' + entry.id" x-text="entry.question_text"></label>
-                        <p class="text-sm break-words" x-show="entry.helper_text" :id="'hint-' + entry.id" x-text="entry.helper_text"></p>
-                        <x-ui.select class="max-w-44 tabular-nums" ::id="'score-' + entry.id" ::aria-describedby="entry.helper_text ? 'hint-' + entry.id : null" x-model.number="scores[entry.id]" required>
-                            <option value="">Selecione a nota</option>
-                            <template x-for="value in 11" :key="value"><option :value="value - 1" x-text="value - 1"></option></template>
-                        </x-ui.select>
-                    </div>
+                <template x-for="part in questionnaires" :key="part.id">
+                    <fieldset class="grid min-w-0 gap-3 rounded-xl border border-line p-3 sm:p-4">
+                        <legend class="px-1 font-semibold text-slate-900" x-text="part.type === 'standard' ? 'Questionário padrão institucional' : 'Questionário complementar'"></legend>
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <p class="min-w-0 wrap-anywhere font-semibold" x-text="part.title"></p>
+                            <p class="text-sm tabular-nums" aria-live="polite" x-text="answeredCount(part) + ' de ' + part.questions.length + ' respondidas'"></p>
+                        </div>
+                        <p class="text-sm" x-show="part.questions.length === 0">Este modelo está sem perguntas ativas.</p>
+                        <template x-for="entry in part.questions" :key="entry.id">
+                            <div class="ui-card grid gap-2 p-3">
+                                <label class="ui-label break-words" :for="'score-' + entry.id" x-text="entry.question_text"></label>
+                                <p class="text-sm break-words" x-show="entry.helper_text" :id="'hint-' + entry.id" x-text="entry.helper_text"></p>
+                                <x-ui.select class="max-w-44 tabular-nums" ::id="'score-' + entry.id" ::aria-describedby="entry.helper_text ? 'hint-' + entry.id : null" x-model.number="scores[entry.id]" required>
+                                    <option value="">Selecione a nota</option>
+                                    <template x-for="value in 11" :key="value"><option :value="value - 1" x-text="value - 1"></option></template>
+                                </x-ui.select>
+                            </div>
+                        </template>
+                    </fieldset>
                 </template>
                 <div>
                     <label class="ui-label" for="evaluation-notes">Observações (opcional)</label>
                     <textarea id="evaluation-notes" class="ui-input" x-model="notes" rows="4"></textarea>
                 </div>
                 <div class="ui-card flex flex-wrap items-center justify-between gap-3 p-4" aria-live="polite">
-                    <div><p class="ui-label">Prévia da média</p><strong class="font-display text-2xl tabular-nums" x-text="formatScore(average)"></strong></div>
+                    <div><p class="ui-label">Prévia da média oficial</p><strong class="font-display text-2xl tabular-nums" x-text="formatScore(average)"></strong></div>
                     <x-ui.badge ::class="'ui-badge-' + band.key" x-text="band.label"></x-ui.badge>
                 </div>
                 <x-ui.button variant="primary" type="submit" class="justify-self-start" ::disabled="busy || !complete">Enviar avaliação</x-ui.button>

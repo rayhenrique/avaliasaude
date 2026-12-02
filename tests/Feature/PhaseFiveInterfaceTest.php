@@ -102,7 +102,7 @@ class PhaseFiveInterfaceTest extends TestCase
 
         $this->actingAs($actor)->get(route('panel.module', ['section' => 'funcionarios']))->assertOk()
             ->assertViewHas('config', fn (array $config): bool => $config['store'] === route('employees.store')
-                && $config['ownDepartment'] === $department->id && $config['canWrite'] && ! $config['canDelete']);
+                && $config['primaryDepartment'] === $department->id && $config['canWrite'] && ! $config['canDelete']);
         $this->getJson(route('employees.index', ['search' => $own->formatted_cpf]))->assertOk()->assertJsonPath('total', 1)
             ->assertJsonPath('data.0.id', $own->id);
         $this->getJson(route('employees.index', ['search' => $outside->formatted_cpf]))->assertOk()->assertJsonPath('total', 0);

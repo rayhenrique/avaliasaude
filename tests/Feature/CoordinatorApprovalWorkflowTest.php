@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\UserRole;
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,7 +21,7 @@ class CoordinatorApprovalWorkflowTest extends TestCase
         $this->freezeSecond();
         $staff = User::factory()->create(['role' => UserRole::Superadmin]);
         $pending = ['role' => UserRole::Coordenador, 'approval_status' => ApprovalStatus::Pending];
-        $approved = User::factory()->create($pending);
+        $approved = User::factory()->for(Department::factory())->create($pending);
         $rejected = User::factory()->create($pending);
         User::factory()->create(['role' => UserRole::Coordenador]);
         User::factory()->create(['approval_status' => ApprovalStatus::Pending]);

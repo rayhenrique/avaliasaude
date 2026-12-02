@@ -68,12 +68,30 @@
         <div x-show="!detailsLoading && selected && !detailsProblem" class="mt-4">
             <p class="font-semibold text-slate-900" x-text="selected?.employee?.name ?? ''"></p>
             <p class="text-sm" x-text="formatDate(selected?.submitted_at, true)"></p>
-            <p class="mt-2 tabular-nums" x-text="'Média ' + formatScore(selected?.average_score)"></p>
-            <ol class="mt-4 grid gap-2">
-                <template x-for="answer in selected?.answers ?? []" :key="answer.id">
-                    <li class="ui-card flex items-start justify-between gap-3 p-3"><span class="break-words" x-text="answer.question_text_snapshot"></span><strong class="tabular-nums" x-text="answer.score"></strong></li>
-                </template>
-            </ol>
+            <p class="mt-2 tabular-nums" x-text="'Média oficial ' + formatScore(selected?.average_score)"></p>
+            <template x-if="selected && !selected.questionnaires?.length">
+                <section class="mt-4">
+                    <h3 class="font-semibold">Respostas legadas</h3>
+                    <ol class="mt-2 grid gap-2">
+                        <template x-for="answer in selected.answers" :key="answer.id">
+                            <li class="ui-card flex items-start justify-between gap-3 p-3"><span class="break-words" x-text="answer.question_text_snapshot"></span><strong class="tabular-nums" x-text="answer.score"></strong></li>
+                        </template>
+                    </ol>
+                </section>
+            </template>
+            <template x-for="part in selected?.questionnaires ?? []" :key="part.id">
+                <section class="mt-4 min-w-0 rounded-xl border border-line p-3">
+                    <p class="text-sm" x-text="part.type === 'standard' ? 'Questionário padrão institucional' : 'Questionário complementar'"></p>
+                    <h3 class="wrap-anywhere font-semibold" x-text="part.title_snapshot"></h3>
+                    <p class="mt-1 text-sm tabular-nums" x-show="part.type === 'complementary'"
+                        x-text="part.average_score === null ? 'Sem perguntas respondidas' : 'Média complementar ' + formatScore(part.average_score)"></p>
+                    <ol class="mt-2 grid gap-2">
+                        <template x-for="answer in part.answers" :key="answer.id">
+                            <li class="ui-card flex items-start justify-between gap-3 p-3"><span class="break-words" x-text="answer.question_text_snapshot"></span><strong class="tabular-nums" x-text="answer.score"></strong></li>
+                        </template>
+                    </ol>
+                </section>
+            </template>
             <p class="mt-4 whitespace-pre-wrap break-words" x-show="selected?.notes" x-text="selected?.notes"></p>
         </div>
     </x-ui.dialog>

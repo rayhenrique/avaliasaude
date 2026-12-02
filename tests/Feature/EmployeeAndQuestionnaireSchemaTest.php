@@ -43,13 +43,15 @@ class EmployeeAndQuestionnaireSchemaTest extends TestCase
         ]);
     }
 
-    public function test_templates_support_an_optional_department_and_have_a_non_unique_lookup_index(): void
+    public function test_templates_support_nullable_scopes_and_uniqueness_for_active_models(): void
     {
         $this->assertColumns('evaluation_templates', [
             'id' => ['bigint unsigned', false, null, true],
             'title' => ['varchar(160)', false, null, false],
-            'job_title_id' => ['bigint unsigned', false, null, false],
+            'job_title_id' => ['bigint unsigned', true, null, false],
             'department_id' => ['bigint unsigned', true, null, false],
+            'active_job_scope' => ['bigint unsigned', true, null, false],
+            'active_department_scope' => ['bigint unsigned', true, null, false],
             'is_active' => ['tinyint(1)', false, '1', false],
             'created_by' => ['bigint unsigned', true, null, false],
             'created_at' => ['timestamp', true, null, false],
@@ -60,6 +62,7 @@ class EmployeeAndQuestionnaireSchemaTest extends TestCase
         $this->assertIndexes('evaluation_templates', [
             'id' => [true, true],
             'job_title_id,department_id,is_active' => [false, false],
+            'active_job_scope,active_department_scope' => [true, false],
             'department_id' => [false, false],
             'is_active' => [false, false],
             'created_by' => [false, false],

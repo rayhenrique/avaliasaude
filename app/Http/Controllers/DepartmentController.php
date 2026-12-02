@@ -17,11 +17,11 @@ class DepartmentController extends Controller
     public function index(DirectorySearchRequest $request): JsonResponse
     {
         $user = $request->user();
-        $department = $user->role === UserRole::Coordenador ? $user->department_id : null;
-        Gate::authorize('viewAny', [Department::class, $department]);
+        Gate::authorize('viewAny', Department::class);
 
         return response()->json(Department::query()
-            ->when($department !== null, fn ($query) => $query->whereKey($department))
+            ->when($user->role === UserRole::Coordenador, fn ($query) => $query
+                ->whereIn('departments.id', $user->coordinatorDepartmentIds()))
             ->when(filled($term = $request->validated('search')), fn ($query) => $query->whereLike('name', '%'.$term.'%'))
             ->orderBy('name')->orderBy('id')->paginate()->withQueryString());
     }

@@ -29,9 +29,9 @@ const schemas = {
     },
     questionarios: {
         singular: 'questionário',
-        columns: [column('title', 'Título'), column('job_title.name', 'Cargo'), column('department.name', 'Abrangência'), column('questions_count', 'Perguntas'), column('is_active', 'Status')],
+        columns: [column('title', 'Título'), column('scope', 'Escopo'), column('job_title.name', 'Cargo'), column('department.name', 'Setor'), column('questions_count', 'Perguntas'), column('is_active', 'Status')],
         fields: [
-            field('title', 'Título', 'text', true, null, 160), field('job_title_id', 'Cargo', 'select', true, 'jobs'),
+            field('title', 'Título', 'text', true, null, 160), field('job_title_id', 'Cargo (opcional)', 'select', false, 'jobs'),
             field('department_id', 'Setor (opcional)', 'select', false, 'departments'), enabled,
         ],
     },
@@ -130,7 +130,8 @@ export function recordModule(config) {
             this.load();
         },
         cell(row, key) {
-            if (key === 'department.name') return row.department?.name ?? (config.kind === 'questionarios' && row.department_id === null ? 'Geral do cargo' : '—');
+            if (key === 'scope') return this.scopeLabel(row);
+            if (key === 'department.name') return row.department?.name ?? '—';
             if (key === 'job_title.name') return row.job_title?.name ?? (this.lookup.jobs.find((job) => job.id === row.job_title_id)?.name ?? '—');
             if (['created_at', 'starts_at', 'ends_at', 'published_at'].includes(key)) return formatDate(row[key]);
             if (key === 'target_role') return roleLabels[row[key]] ?? '—';
@@ -140,6 +141,12 @@ export function recordModule(config) {
             if (key === 'read') return row[key] ? 'Lida' : 'Não lida';
             if (key === 'formatted_cpf') return row[key] ?? (maskCpf(row.cpf) || '—');
             return row[key] ?? '—';
+        },
+        scopeLabel({ job_title_id: job, department_id: department }) {
+            if (job && department) return 'Complementar por setor e cargo';
+            if (job) return 'Complementar por cargo';
+            if (department) return 'Complementar por setor';
+            return 'Padrão institucional';
         },
         badge(row, key) {
             if (key === 'status') return status[row[key]]?.[1] ?? 'neutral';
@@ -181,13 +188,16 @@ export function recordModule(config) {
                 if (entry.type === 'date' && value) value = value.slice(0, 10);
                 if (entry.name === 'cpf') value = maskCpf(value);
                 if (entry.type === 'select' && value !== null && value !== undefined) value = String(value);
-                if (entry.type === 'checkbox') value = value ?? true;
+                if (entry.type === 'checkbox') value = value ?? (config.kind !== 'questionarios');
                 return [entry.name, value ?? { target_role: 'all', sort_order: 1 }[entry.name] ?? ''];
             }));
-            if (config.kind === 'funcionarios' && config.ownDepartment !== null) this.values.department_id = String(config.ownDepartment);
             this.changes = row?.changes?.map((change) => ({ ...change })) ?? [{ type: 'new', text: '' }];
             this.showDialog('edit', row);
             await this.loadOptions(this.fields);
+            if (config.kind === 'funcionarios' && config.coordinator && !row && this.mode === 'edit'
+                && this.lookup.departments.some((sector) => sector.id === config.primaryDepartment)) {
+                this.values.department_id = String(config.primaryDepartment);
+            }
         },
         async loadOptions(fields) {
             this.busy = true;
@@ -274,7 +284,7 @@ export function recordModule(config) {
             finally { this.busy = false; }
         },
         async createDuplicate(row) {
-            this.values = { job_title_id: '', department_id: '' };
+            this.values = { job_title_id: '', department_id: '', is_active: false };
             this.showDialog('duplicate', row);
             await this.loadOptions([{ lookup: 'jobs' }, { lookup: 'departments' }]);
         },
@@ -283,8 +293,9 @@ export function recordModule(config) {
             this.busy = true;
             try {
                 await api(endpoint(config.duplicate, this.selected.id), 'POST', {
-                    job_title_id: Number(this.values.job_title_id),
+                    job_title_id: this.values.job_title_id === '' ? null : Number(this.values.job_title_id),
                     department_id: this.values.department_id === '' ? null : Number(this.values.department_id),
+                    is_active: this.values.is_active,
                 });
                 this.$refs.dialog.close();
                 this.message = 'Questionário duplicado.';

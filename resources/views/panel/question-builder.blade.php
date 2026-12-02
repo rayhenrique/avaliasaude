@@ -2,18 +2,23 @@
     <p>As perguntas e a ordem serão mantidas no novo questionário.</p>
     <div>
         <label class="ui-label" for="duplicate-job">Cargo de destino</label>
-        <select id="duplicate-job" class="ui-input" x-model="values.job_title_id" required>
-            <option value="">Selecione</option>
+        <select id="duplicate-job" class="ui-input" x-model="values.job_title_id">
+            <option value="">Sem cargo</option>
             <template x-for="job in lookup.jobs" :key="job.id"><option :value="String(job.id)" x-text="job.name"></option></template>
         </select>
     </div>
     <div>
         <label class="ui-label" for="duplicate-sector">Setor de destino</label>
         <select id="duplicate-sector" class="ui-input" x-model="values.department_id">
-            <option value="">Geral do cargo</option>
+            <option value="">Sem setor</option>
             <template x-for="department in lookup.departments" :key="department.id"><option :value="String(department.id)" x-text="department.name"></option></template>
         </select>
     </div>
+    <p class="text-sm font-semibold" x-text="scopeLabel(values)"></p>
+    <label class="flex min-h-11 items-center gap-2">
+        <input type="checkbox" class="size-5 accent-brand" x-model="values.is_active">
+        Ativar a cópia
+    </label>
     <x-ui.button variant="primary" type="submit" class="justify-self-start" ::disabled="busy">Duplicar questionário</x-ui.button>
 </form>
 <div x-show="mode === 'questions'" class="mt-4 grid gap-4">

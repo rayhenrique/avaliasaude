@@ -31,10 +31,12 @@ class UserRequest extends FormRequest
             $this->merge(['email' => Str::lower(trim($email))]);
         }
 
-        $departmentId = $this->input('department_id');
+        if ($this->has('department_id')) {
+            $this->merge(['department_id' => $this->normalizeDepartmentId($this->input('department_id'))]);
+        }
 
-        if (is_string($departmentId) && ($id = filter_var($departmentId, FILTER_VALIDATE_INT)) !== false) {
-            $this->merge(['department_id' => $id]);
+        if (is_array($departments = $this->input('department_ids'))) {
+            $this->merge(['department_ids' => array_map($this->normalizeDepartmentId(...), $departments)]);
         }
     }
 
@@ -43,6 +45,7 @@ class UserRequest extends FormRequest
     {
         $user = $this->route('user');
         $presence = $user === null ? [] : ['sometimes'];
+        $role = $this->input('role', $user?->role->value);
         $password = $user === null
             ? ['required', 'string', 'min:8', 'not_regex:/\x00/', new MaxBytes(72), 'confirmed']
             : ['prohibited'];
@@ -67,12 +70,15 @@ class UserRequest extends FormRequest
                 'min:1',
                 Rule::exists(Department::class, 'id')->where('is_active', true)->whereNull('deleted_at'),
             ],
+            'department_ids' => ['sometimes', Rule::prohibitedIf($role !== UserRole::Coordenador->value), 'array', 'list', 'min:1'],
+            'department_ids.*' => ['required', 'integer:strict', 'min:1', 'distinct:strict'],
             'password' => $password,
             'is_active' => $user === null ? ['sometimes', 'boolean'] : ['prohibited'],
             'approval_status' => ['prohibited'],
             'approved_by' => ['prohibited'],
             'approved_at' => ['prohibited'],
             'rejection_reason' => ['prohibited'],
+            'assigned_by' => ['missing'],
         ];
     }
 
@@ -92,10 +98,23 @@ class UserRequest extends FormRequest
             'department_id.integer' => 'Selecione um setor válido.',
             'department_id.min' => 'Selecione um setor válido.',
             'department_id.exists' => 'O setor selecionado não está disponível.',
+            'department_ids.min' => 'Vincule pelo menos um setor ao coordenador.',
+            'department_ids.prohibited' => 'A seleção de vários setores é exclusiva de coordenadores.',
+            'department_ids.*.integer' => 'Selecione setores válidos.',
+            'department_ids.*.distinct' => 'Selecione cada setor apenas uma vez.',
             'password.required' => 'Informe uma senha.',
             'password.min' => 'Use uma senha com pelo menos oito caracteres.',
             'password.confirmed' => 'As senhas precisam ser iguais.',
             'password.prohibited' => 'A senha deve ser alterada pela ação específica de redefinição.',
         ];
+    }
+
+    private function normalizeDepartmentId(mixed $value): mixed
+    {
+        if (is_string($value) && ($id = filter_var($value, FILTER_VALIDATE_INT)) !== false) {
+            return $id;
+        }
+
+        return $value;
     }
 }

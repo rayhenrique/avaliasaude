@@ -23,8 +23,8 @@ abstract class AccessPolicy
     protected function coordinatorInDepartment(User $user, ?int $departmentId): bool
     {
         return $this->allows($user, UserRole::Coordenador)
-            && $departmentId !== null
-            && $user->department_id !== null
-            && (int) $user->department_id === $departmentId;
+            && $user->coordinatorDepartmentIds()
+                ->when($departmentId !== null, fn ($query) => $query->whereKey($departmentId))
+                ->exists();
     }
 }

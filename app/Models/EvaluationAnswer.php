@@ -11,8 +11,10 @@ class EvaluationAnswer extends Model
 {
     protected $fillable = [
         'evaluation_id',
+        'evaluation_questionnaire_id',
         'template_question_id',
         'question_text_snapshot',
+        'question_order_snapshot',
         'score',
     ];
 
@@ -21,6 +23,7 @@ class EvaluationAnswer extends Model
     {
         return [
             'score' => 'integer',
+            'question_order_snapshot' => 'integer',
         ];
     }
 
@@ -34,5 +37,11 @@ class EvaluationAnswer extends Model
     public function templateQuestion(): BelongsTo
     {
         return $this->belongsTo(TemplateQuestion::class);
+    }
+
+    /** @return BelongsTo<EvaluationQuestionnaire, $this> */
+    public function evaluationQuestionnaire(): BelongsTo
+    {
+        return $this->belongsTo(EvaluationQuestionnaire::class);
     }
 }

@@ -30,9 +30,24 @@ export function userModule(config) {
         get dialogTitle() {
             if (this.mode === 'detail') return 'Dados do usuário';
             if (this.mode === 'edit') return this.selected ? 'Editar usuário' : 'Cadastrar usuário';
+            if (this.mode === 'links') return 'Confirmar vínculos de setor';
             return actions[this.mode]?.[0] ?? '';
         },
         get actionDescription() { return actions[this.mode]?.[1] ?? ''; },
+        get departmentChoices() {
+            const assigned = this.selected?.coordinator_departments ?? [];
+            const available = this.departments.filter((sector) => sector.is_active)
+                .map((sector) => ({ ...sector, is_available: true }));
+            return [...new Map([...assigned, ...available].map((sector) => [sector.id, sector])).values()]
+                .sort((first, second) => first.name.localeCompare(second.name, 'pt-BR'));
+        },
+        get primaryChoices() {
+            return this.departmentChoices.filter((sector) => this.values.department_ids?.includes(sector.id)
+                && (sector.is_available || this.values.department_id === String(sector.id)));
+        },
+        get linkedChoices() {
+            return this.departmentChoices.filter((sector) => this.values.department_ids?.includes(sector.id));
+        },
         init() {
             this.load();
             this.loadDepartments();
@@ -85,20 +100,54 @@ export function userModule(config) {
                 email: row?.email ?? '',
                 role: row?.role ?? '',
                 department_id: String(row?.department_id ?? ''),
+                department_ids: (row?.coordinator_departments ?? []).map((sector) => sector.id),
                 password: '',
                 password_confirmation: '',
             });
         },
-        save() {
-            const { name, email, role, department_id, password, password_confirmation } = this.values;
+        toggleDepartment(sector, checked) {
+            if (checked && sector.is_available) {
+                this.values.department_ids = [...new Set([...this.values.department_ids, sector.id])];
+                if (this.values.department_ids.length === 1) this.values.department_id = String(sector.id);
+            } else {
+                this.values.department_ids = this.values.department_ids.filter((id) => id !== sector.id);
+                if (this.values.department_id === String(sector.id)) this.values.department_id = '';
+            }
+        },
+        changeRole() {
+            if (this.values.role !== 'coordenador') return;
+            if (this.values.department_ids.includes(Number(this.values.department_id))) return;
+            const sector = this.departmentChoices.find((option) => option.id === Number(this.values.department_id) && option.is_available);
+            this.values.department_id = '';
+            if (sector && !this.values.department_ids.length) this.toggleDepartment(sector, true);
+        },
+        save(confirmed = false) {
+            const { name, email, role, department_id, department_ids, password, password_confirmation } = this.values;
             const row = this.selected;
             const body = { name, email, role };
-            const becomesCoordinator = role === 'coordenador' && role !== row?.role;
-            if (!row || department_id !== String(row.department_id ?? '') || becomesCoordinator) {
+            const coordinator = role === 'coordenador';
+            const wasCoordinator = row?.role === 'coordenador';
+            const primaryChanged = department_id !== String(row?.department_id ?? '');
+            const original = (row?.coordinator_departments ?? []).map((sector) => sector.id);
+            const linksChanged = coordinator && (department_ids.length !== original.length
+                || department_ids.some((id) => !original.includes(id)));
+
+            if (coordinator && !department_ids.includes(Number(department_id))) {
+                this.dialogProblem = 'Vincule pelo menos um setor ativo e selecione o setor principal.';
+                return;
+            }
+            if (!row || primaryChanged || (coordinator && !wasCoordinator)) {
                 body.department_id = department_id || null;
             }
+            if (coordinator && (!row || linksChanged || !wasCoordinator)) body.department_ids = department_ids;
             if (!row) Object.assign(body, { password, password_confirmation });
 
+            if (!confirmed && row && (linksChanged || coordinator !== wasCoordinator || (coordinator && primaryChanged))) {
+                this.mode = 'links';
+                this.dialogProblem = '';
+                this.$nextTick(() => this.$refs.dialog.querySelector('header button').focus());
+                return;
+            }
             return this.submit(row ? endpoint(config.item, row.id) : config.list, row ? 'PATCH' : 'POST', body,
                 row ? 'Alterações salvas.' : 'Usuário cadastrado.');
         },
@@ -127,6 +176,7 @@ export function userModule(config) {
                 await this.load(this.pagination.current_page);
                 this.$refs.listHeading.focus();
             } catch (error) {
+                if (this.mode === 'links') this.mode = 'edit';
                 this.dialogProblem = error.message;
                 this.fieldErrors = error.fields ?? {};
             } finally {

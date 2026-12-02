@@ -85,20 +85,16 @@ class ReportController extends Controller
     private function filtered(ReportRequest $request): Builder
     {
         $filters = $request->validated();
-        $department = $request->departmentScope();
-        if ($department !== null && isset($filters['department_id'])) {
-            abort_unless((int) $filters['department_id'] === $department, 403);
+        if (isset($filters['department_id'])) {
+            Gate::authorize('viewAny', [Evaluation::class, (int) $filters['department_id']]);
         }
 
-        $query = Evaluation::query()->with([
+        $query = Evaluation::query()->visibleTo($request->user())->with([
             'employee' => fn ($query) => $query->select(['id', 'name', 'cpf']),
             'department:id,name',
             'jobTitle:id,name',
             'evaluationCycle:id,name',
         ]);
-        if ($department !== null) {
-            $query->where('department_id', $department);
-        }
 
         if (isset($filters['employee_id'])) {
             Gate::authorize('view', Employee::withTrashed()->findOrFail($filters['employee_id']));

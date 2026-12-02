@@ -40,7 +40,7 @@ class MvpAcceptanceTest extends TestCase
             ->assertOk()->assertJsonPath('approval_status', ApprovalStatus::Approved->value);
         $this->actingAs($hr);
         $templateId = $this->postJson(route('templates.store'), [
-            'title' => 'Questionário geral de teste', 'job_title_id' => $job->id,
+            'title' => 'Questionário institucional de teste',
         ])->assertCreated()->json('id');
         $questionId = $this->postJson(route('templates.questions.store', $templateId), [
             'question_text' => 'Pergunta de teste', 'sort_order' => 1,
@@ -61,7 +61,7 @@ class MvpAcceptanceTest extends TestCase
 
         $this->get(route('panel.module', ['section' => 'avaliacoes']))->assertOk();
         $this->getJson(route('evaluations.questionnaire', [$cycleId, $employeeId]))
-            ->assertOk()->assertJsonPath('id', $templateId)->assertJsonPath('questions.0.id', $questionId);
+            ->assertOk()->assertJsonPath('questionnaires.0.id', $templateId)->assertJsonPath('questionnaires.0.questions.0.id', $questionId);
         $evaluationId = $this->postJson(route('evaluations.store', [$cycleId, $employeeId]), [
             'answers' => [$questionId => 10],
         ])->assertCreated()->assertJsonPath('classification', 'highlight')->json('id');

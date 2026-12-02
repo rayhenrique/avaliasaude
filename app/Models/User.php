@@ -7,8 +7,10 @@ namespace App\Models;
 use App\Enums\ApprovalStatus;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -52,6 +54,21 @@ class User extends Authenticatable
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /** @return BelongsToMany<Department, $this> */
+    public function coordinatorDepartments(): BelongsToMany
+    {
+        return $this->belongsToMany(Department::class, 'coordinator_department')
+            ->withPivot('assigned_by')->withTimestamps();
+    }
+
+    /** @return Builder<Department> */
+    public function coordinatorDepartmentIds(): Builder
+    {
+        return $this->coordinatorDepartments()->getQuery()
+            ->where('departments.is_active', true)
+            ->select('departments.id');
     }
 
     /** @return BelongsTo<User, $this> */

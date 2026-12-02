@@ -9,6 +9,7 @@ use App\Http\Requests\EvaluationSubmissionRequest;
 use App\Models\Employee;
 use App\Models\Evaluation;
 use App\Models\EvaluationCycle;
+use App\Models\EvaluationTemplate;
 use App\Services\EvaluationSubmissionService;
 use App\Services\TemplateResolverService;
 use Illuminate\Http\JsonResponse;
@@ -22,10 +23,10 @@ class EvaluationController extends Controller
     {
         Gate::authorize('evaluateCycle', [Evaluation::class, $cycle]);
         $user = $request->user();
-        $department = $user->role === UserRole::Coordenador ? $user->department_id : null;
 
         return response()->json(Employee::query()->select(['id', 'name', 'department_id', 'job_title_id'])->where('is_active', true)
-            ->when($department !== null, fn ($query) => $query->where('department_id', $department))
+            ->when($user->role === UserRole::Coordenador, fn ($query) => $query
+                ->whereIn('department_id', $user->coordinatorDepartmentIds()))
             ->with(['department:id,name', 'jobTitle:id,name'])
             ->withExists(['evaluations as evaluated' => fn ($query) => $query->where('evaluation_cycle_id', $cycle->getKey())])
             ->orderBy('name')->orderBy('id')->paginate());
@@ -39,13 +40,14 @@ class EvaluationController extends Controller
             throw ValidationException::withMessages(['evaluation' => 'Este funcionário já foi avaliado neste ciclo.']);
         }
 
-        $template = $resolver->resolve($employee);
-        if ($template === null) {
-            throw ValidationException::withMessages(['template' => TemplateResolverService::UNAVAILABLE]);
-        }
-
-        return response()->json($template->load(['questions' => fn ($query) => $query
-            ->where('is_active', true)->orderBy('sort_order')->orderBy('id')]));
+        return response()->json([
+            'questionnaires' => $resolver->resolve($employee)->map(fn (EvaluationTemplate $template): array => [
+                'id' => $template->id,
+                'title' => $template->title,
+                'type' => $template->questionnaireType()->value,
+                'questions' => $template->activeQuestions,
+            ]),
+        ]);
     }
 
     public function store(EvaluationSubmissionRequest $request, EvaluationCycle $cycle, Employee $employee, EvaluationSubmissionService $service): JsonResponse
@@ -58,11 +60,9 @@ class EvaluationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $department = $user->role === UserRole::Coordenador ? $user->department_id : null;
-        Gate::authorize('viewAny', [Evaluation::class, $department]);
+        Gate::authorize('viewAny', Evaluation::class);
 
-        return response()->json(Evaluation::query()
-            ->when($department !== null, fn ($query) => $query->where('department_id', $department))
+        return response()->json(Evaluation::query()->visibleTo($user)
             ->with(['employee:id,name', 'department:id,name', 'jobTitle:id,name', 'evaluationCycle:id,name'])
             ->orderByDesc('submitted_at')->orderByDesc('id')->paginate());
     }
@@ -72,7 +72,7 @@ class EvaluationController extends Controller
         Gate::authorize('view', $evaluation);
 
         return response()->json($evaluation->load([
-            'employee:id,name', 'department:id,name', 'jobTitle:id,name', 'evaluationCycle:id,name', 'answers',
+            'employee:id,name', 'department:id,name', 'jobTitle:id,name', 'evaluationCycle:id,name', 'answers', 'questionnaires.answers',
         ]));
     }
 }

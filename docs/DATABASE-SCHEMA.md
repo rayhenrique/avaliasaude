@@ -7,8 +7,8 @@ departments (1) ────────< (N) users (coordenadores vinculados a 
 departments (1) ────────< (N) employees
 job_titles  (1) ────────< (N) employees
 
-job_titles  (1) ────────< (N) evaluation_templates
-departments (0..1) ─────< (N) evaluation_templates (NULL = padrão geral do cargo)
+job_titles  (0..1) ─────< (N) evaluation_templates
+departments (0..1) ─────< (N) evaluation_templates
 evaluation_templates (1) ──< (N) template_questions
 
 evaluation_cycles (1) ──< (N) evaluations
@@ -16,6 +16,9 @@ employees (1) ──────────< (N) evaluations
 users (avaliador) (1) ──< (N) evaluations
 evaluation_templates (1) ─< (N) evaluations
 evaluations (1) ────────< (N) evaluation_answers
+evaluations (1) ────────< (N) evaluation_questionnaires
+evaluation_templates (1) ─< (N) evaluation_questionnaires
+evaluation_questionnaires (0..1) ─< (N) evaluation_answers
 
 system_releases (1) ────< (N) user_release_reads >──── (1) users
 users (autor) (1) ──────< (N) system_releases
@@ -90,19 +93,20 @@ A tabela começa vazia. O seed de cargos fica pendente até o recebimento da lis
 
 ---
 
-### 2.5 `evaluation_templates` (Modelos de Questionário por Cargo/Setor)
+### 2.5 `evaluation_templates` (Modelos institucionais e complementares)
 | Coluna | Tipo MySQL / Laravel | Restrições / Índices | Descrição |
 | :--- | :--- | :--- | :--- |
 | `id` | `bigIncrements` | PK | Identificador |
 | `title` | `string(160)` | NOT NULL | Ex.: Avaliação — Enfermeiro UMSAM |
-| `job_title_id` | `foreignId` | NOT NULL, FK `job_titles.id` (`restrictOnDelete`), INDEX | Cargo alvo |
-| `department_id` | `foreignId` | NULLABLE, FK `departments.id` (`restrictOnDelete`), INDEX | NULL = padrão geral do cargo; preenchido = específico do setor |
-| `is_active` | `boolean` | DEFAULT `true`, INDEX | Apenas 1 template ativo por `(job_title_id, department_id)` (validado na camada de Service) |
+| `job_title_id` | `foreignId` | NULLABLE, FK `job_titles.id` (`restrictOnDelete`), INDEX | Cargo opcional |
+| `department_id` | `foreignId` | NULLABLE, FK `departments.id` (`restrictOnDelete`), INDEX | Setor opcional |
+| `is_active` | `boolean` | DEFAULT `true`, INDEX | Disponível para resolução |
+| `active_job_scope` / `active_department_scope` | `unsignedBigInteger` virtuais | UNIQUE composto `uq_active_template_scope` | IDs do escopo ativo, com `0` para dimensão ausente e `NULL` para modelo inativo ou excluído |
 | `created_by` | `foreignId` | NULLABLE, FK `users.id` (`nullOnDelete`) | Autor |
 | `created_at` / `updated_at` | `timestamps` | | Auditoria |
 | `deleted_at` | `softDeletes` | NULLABLE | Exclusão lógica |
 
-*Índice composto recomendado:* `INDEX idx_templates_lookup (job_title_id, department_id, is_active)`
+O padrão institucional tem ambas as referências nulas. Um complementar tem ao menos uma dimensão preenchida. O índice `idx_templates_lookup (job_title_id, department_id, is_active)` permanece disponível.
 
 ---
 
@@ -141,8 +145,8 @@ A tabela começa vazia. O seed de cargos fica pendente até o recebimento da lis
 | `evaluator_id` | `foreignId` | NOT NULL, FK `users.id` (`restrictOnDelete`), INDEX | Coordenador/RH que avaliou |
 | `department_id` | `foreignId` | NOT NULL, FK `departments.id` (`restrictOnDelete`), INDEX | Snapshot do setor na data da avaliação |
 | `job_title_id` | `foreignId` | NOT NULL, FK `job_titles.id` (`restrictOnDelete`), INDEX | Snapshot do cargo na data da avaliação |
-| `evaluation_template_id` | `foreignId` | NOT NULL, FK `evaluation_templates.id` (`restrictOnDelete`) | Questionário utilizado |
-| `average_score` | `decimal(4,2)` | NOT NULL, INDEX | Média final (`0.00` a `10.00`) |
+| `evaluation_template_id` | `foreignId` | NOT NULL, FK `evaluation_templates.id` (`restrictOnDelete`) | Padrão institucional utilizado nas avaliações novas ou modelo original nas legadas |
+| `average_score` | `decimal(4,2)` | NOT NULL, INDEX | Média oficial do padrão institucional nas novas avaliações e média original nas legadas |
 | `classification` | `string(20)` | NOT NULL, INDEX | `'critical'` (`<6`), `'warning'` (`6..7.99`), `'good'` (`8..9`), `'highlight'` (`>9`) |
 | `notes` | `text` | NULLABLE | Observações gerais / justificativa do avaliador |
 | `submitted_at` | `timestamp` | NOT NULL | Data/hora do envio |
@@ -157,10 +161,30 @@ A tabela começa vazia. O seed de cargos fica pendente até o recebimento da lis
 | :--- | :--- | :--- | :--- |
 | `id` | `bigIncrements` | PK | Identificador |
 | `evaluation_id` | `foreignId` | NOT NULL, FK `evaluations.id` (`cascadeOnDelete`), INDEX | Avaliação pai |
+| `evaluation_questionnaire_id` | `foreignId` | NULLABLE, FK `evaluation_questionnaires.id` (`cascadeOnDelete`) | Snapshot do modelo de origem. Nulo em respostas legadas |
 | `template_question_id` | `foreignId` | NULLABLE, FK `template_questions.id` (`nullOnDelete`) | Referência à pergunta original |
 | `question_text_snapshot` | `text` | NOT NULL | Cópia imutável do enunciado no momento da avaliação |
-| `score` | `unsignedTinyInteger` | NOT NULL | Nota inteira de `0` a `10` |
+| `question_order_snapshot` | `unsignedSmallInteger` | NULLABLE | Ordem no modelo utilizado. Nula em respostas legadas |
+| `score` | `unsignedTinyInteger` | NOT NULL | Resposta e nota na escala inteira de `0` a `10` |
 | `created_at` / `updated_at` | `timestamps` | | Auditoria |
+
+### 2.9.1 `evaluation_questionnaires` (Partes arquivadas de uma avaliação)
+
+| Coluna | Tipo MySQL / Laravel | Restrições / Índices | Descrição |
+| :--- | :--- | :--- | :--- |
+| `id` | `bigIncrements` | PK | Identificador do snapshot |
+| `evaluation_id` | `foreignId` | NOT NULL, FK `evaluations.id` (`cascadeOnDelete`) | Avaliação pai |
+| `evaluation_template_id` | `foreignId` | NOT NULL, FK `evaluation_templates.id` (`restrictOnDelete`) | ID do modelo utilizado |
+| `title_snapshot` | `string(160)` | NOT NULL | Nome do modelo no momento do envio |
+| `type` | `string(20)` | NOT NULL | `standard` ou `complementary` |
+| `position` | `unsignedTinyInteger` | NOT NULL | Ordem da parte na avaliação, com o padrão na primeira posição |
+| `average_score` | `decimal(4,2)` | NULLABLE | Média das perguntas da parte. Nula se o complementar não tiver perguntas ativas |
+
+O par `(evaluation_id, evaluation_template_id)` é único. O histórico usa os snapshots e mantém os resultados legados como foram gravados.
+
+### 2.9.2 `evaluation_configuration` (Bloqueio da configuração)
+
+A tabela InnoDB contém uma linha técnica com `id = 1`. A abertura e o encerramento de ciclos e as escritas de modelos e perguntas adquirem o bloqueio dessa linha dentro da transação.
 
 ---
 

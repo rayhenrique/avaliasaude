@@ -24,20 +24,31 @@ class EvaluationTemplateRequest extends FormRequest
             : $this->user()->can('update', $template);
     }
 
+    protected function prepareForValidation(): void
+    {
+        foreach (['job_title_id', 'department_id'] as $field) {
+            $value = $this->input($field);
+            if (is_string($value) && ($id = filter_var($value, FILTER_VALIDATE_INT)) !== false) {
+                $this->merge([$field => $id]);
+            }
+        }
+    }
+
     /** @return array<string, list<mixed>> */
     public function rules(): array
     {
         $duplicate = $this->routeIs('templates.duplicate');
         $presence = $this->routeIs('templates.update') ? ['sometimes'] : [];
         $destination = [
-            'job_title_id' => [...$presence, 'required', 'integer', Rule::exists(JobTitle::class, 'id')->whereNull('deleted_at')],
-            'department_id' => ['sometimes', 'nullable', 'integer', Rule::exists(Department::class, 'id')->whereNull('deleted_at')],
+            'job_title_id' => ['sometimes', 'nullable', 'integer:strict', 'min:1', Rule::exists(JobTitle::class, 'id')->whereNull('deleted_at')],
+            'department_id' => ['sometimes', 'nullable', 'integer:strict', 'min:1', Rule::exists(Department::class, 'id')->whereNull('deleted_at')],
         ];
 
-        return $duplicate ? $destination : [
-            ...$destination,
+        $fields = [...$destination, 'is_active' => ['sometimes', 'boolean']];
+
+        return $duplicate ? $fields : [
+            ...$fields,
             'title' => [...$presence, 'required', 'string', 'max:160'],
-            'is_active' => ['sometimes', 'boolean'],
         ];
     }
 }

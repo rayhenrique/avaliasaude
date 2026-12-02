@@ -8,6 +8,7 @@ use App\Enums\CycleStatus;
 use App\Enums\UserRole;
 use App\Http\Requests\EvaluationCycleRequest;
 use App\Models\EvaluationCycle;
+use App\Services\EvaluationCycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,18 +57,18 @@ class EvaluationCycleController extends Controller
         return response()->json($cycle);
     }
 
-    public function open(EvaluationCycle $cycle): JsonResponse
+    public function open(EvaluationCycle $cycle, EvaluationCycleService $service): JsonResponse
     {
         Gate::authorize('open', $cycle);
 
-        return $this->transition($cycle, CycleStatus::Draft, CycleStatus::Open);
+        return response()->json($service->transition($cycle, CycleStatus::Draft, CycleStatus::Open));
     }
 
-    public function close(EvaluationCycle $cycle): JsonResponse
+    public function close(EvaluationCycle $cycle, EvaluationCycleService $service): JsonResponse
     {
         Gate::authorize('close', $cycle);
 
-        return $this->transition($cycle, CycleStatus::Open, CycleStatus::Closed);
+        return response()->json($service->transition($cycle, CycleStatus::Open, CycleStatus::Closed));
     }
 
     private function save(EvaluationCycle $cycle): void
@@ -76,22 +77,5 @@ class EvaluationCycleController extends Controller
             throw ValidationException::withMessages(['ends_at' => 'A data final deve ser igual ou posterior à data inicial.']);
         }
         $cycle->save();
-    }
-
-    private function transition(EvaluationCycle $cycle, CycleStatus $from, CycleStatus $to): JsonResponse
-    {
-        $current = DB::transaction(function () use ($cycle, $from, $to): EvaluationCycle {
-            $current = EvaluationCycle::query()->lockForUpdate()->findOrFail($cycle->getKey());
-
-            if ($current->status !== $from) {
-                throw ValidationException::withMessages(['status' => 'O estado atual do ciclo não permite esta operação.']);
-            }
-            $current->status = $to;
-            $current->save();
-
-            return $current;
-        }, 3);
-
-        return response()->json($current);
     }
 }

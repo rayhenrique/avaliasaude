@@ -20,6 +20,11 @@ class RegisterCoordinatorRequest extends FormRequest
         if (is_string($email)) {
             $this->merge(['email' => Str::lower(trim($email))]);
         }
+
+        $departmentId = $this->input('department_id');
+        if (is_string($departmentId) && ($id = filter_var($departmentId, FILTER_VALIDATE_INT)) !== false) {
+            $this->merge(['department_id' => $id]);
+        }
     }
 
     /** @return array<string, list<mixed>> */
@@ -32,10 +37,12 @@ class RegisterCoordinatorRequest extends FormRequest
             'department_id' => [
                 'bail',
                 'required',
-                'integer',
+                'integer:strict',
                 Rule::exists(Department::class, 'id')->where('is_active', true)->whereNull('deleted_at'),
             ],
             'role' => ['missing'],
+            'department_ids' => ['missing'],
+            'assigned_by' => ['missing'],
             'approval_status' => ['missing'],
             'approved_by' => ['missing'],
             'approved_at' => ['missing'],

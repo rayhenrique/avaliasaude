@@ -54,6 +54,7 @@ class RegisteredCoordinatorController extends Controller
                 $user->approved_at = null;
                 $user->is_active = true;
                 $user->save();
+                $user->coordinatorDepartments()->attach($department->getKey());
 
                 return $user;
             });

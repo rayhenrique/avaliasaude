@@ -3,7 +3,7 @@
 ## 1. Visão Geral do Produto
 Sistema web corporativo desenvolvido em **Laravel + MySQL** (monolito moderno com **Blade + Tailwind CSS + Alpine.js**) para substituir o fluxo manual de 18+ formulários separados no Google Forms utilizados na avaliação de desempenho dos servidores/funcionários da Secretaria Municipal de Saúde (UMSAM, Pronto Atendimento e demais unidades).
 
-O sistema centraliza o cadastro de funcionários por **CPF único**, vincula automaticamente o questionário correto conforme o **Cargo/Função** (e **Setor/Unidade** quando houver exceção), calcula médias e alertas de desempenho em tempo real, gera relatórios gerenciais e conta com um **Módulo de Ajuda, Manual e Novidades de Versão (Changelog)** sincronizado com as releases do GitHub em linguagem simples para os usuários.
+O sistema centraliza o cadastro de funcionários por **CPF único**, aplica o questionário institucional e seleciona complementares conforme o **Cargo/Função** e o **Setor/Unidade** do funcionário. Calcula médias e alertas de desempenho, gera relatórios gerenciais e apresenta ajuda, manual e novidades sincronizadas com as releases do GitHub.
 
 ### Problema Resolvido
 - Eliminação de links manuais de Google Forms dispersos por cargo/setor.
@@ -48,23 +48,22 @@ Funcionários avaliados **não possuem acesso/login** ao sistema.
 - **RF07:** CRUD de **Funcionários** (`employees`) com **CPF obrigatório, validado matematicamente e único** no banco (armazenado somente com 11 dígitos numéricos, exibido com máscara `000.000.000-00`).
 - **RF08:** O Coordenador aprovado cadastra, edita e inativa funcionários **exclusivamente** no seu `department_id`. Caso tente cadastrar um CPF já existente em outro setor, o sistema informa que o CPF já está cadastrado e orienta acionar o RH para transferência.
 
-### Módulo 3: Questionários e Perguntas por Cargo / Setor
-- **RF09:** **Superadmin, RH, Secretário e Subsecretário** criam **Modelos de Questionário** (`evaluation_templates`) vinculados obrigatoriamente a um **Cargo/Função** (`job_title_id`) e opcionalmente a um **Setor/Unidade** (`department_id` nullable).
-  - Quando `department_id` é `null`, o questionário é o **padrão geral do cargo**.
-  - Quando `department_id` é preenchido (ex.: `Enfermeiro` + `UMSAM`), ele sobrescreve o padrão geral apenas para aquele setor.
+### Módulo 3 — Questionários institucionais e complementares
+
+- **RF09:** **Superadmin, RH, Secretário e Subsecretário** gerenciam os modelos de questionário. Um modelo sem setor e sem cargo é o **padrão institucional**. Os complementares podem ter setor, cargo ou os dois. Cada escopo admite um único modelo ativo.
 - **RF10:** Cada questionário possui N perguntas ordenáveis (`template_questions`), todas avaliadas em escala numérica fixa de **0 a 10**.
-- **RF11:** Botão **"Duplicar Questionário"** para copiar perguntas de um cargo/setor existente para outro, acelerando a criação de novas funções.
+- **RF11:** O botão **Duplicar questionário** copia as perguntas e sua ordem para outro modelo. Enquanto houver ciclo aberto, os gestores podem preparar modelos inativos e editar suas perguntas.
 
 ### Módulo 4: Ciclos Avaliativos Flexíveis e Execução da Avaliação
-- **RF12:** Gestão de **Ciclos Avaliativos** (`evaluation_cycles`) com nome (ex.: `Novembro/2026`), data de início, data de término e status (`draft`, `open`, `closed`). O padrão de uso é mensal, mas as datas são 100% flexíveis.
-- **RF13:** Na tela de avaliação de um ciclo aberto, o Coordenador vê a lista de funcionários ativos do seu setor com indicador visual de **Pendente** ou **Avaliado**.
-- **RF14:** **Resolução Automática de Questionário:** ao clicar em "Avaliar Funcionário", o sistema busca automaticamente o questionário ativo de `(job_title_id, department_id)`. Se não existir, busca o questionário ativo de `(job_title_id, null)`. Se não houver nenhum questionário configurado para o cargo, exibe alerta claro orientando acionar o RH.
-- **RF15:** O Coordenador atribui nota de `0` a `10` para cada pergunta e pode preencher um campo opcional de **Observações/Justificativa**.
-- **RF16:** Ao salvar, o sistema registra o **snapshot do texto de cada pergunta** (`question_text_snapshot`), calcula a média aritmética simples e define automaticamente a classificação.
+- **RF12:** Um ciclo tem nome, datas e status (`draft`, `open`, `closed`). A abertura exige um padrão institucional ativo com pelo menos uma pergunta ativa. Enquanto existir ciclo aberto, ficam bloqueadas a criação, edição e desativação de modelos ativos, a ativação de modelos inativos e as alterações nas perguntas dos modelos ativos.
+- **RF13:** Na tela de avaliação de um ciclo aberto, o coordenador vê os funcionários ativos dos setores vinculados com o indicador **Pendente** ou **Avaliado**.
+- **RF14:** Toda avaliação inclui o padrão institucional. O sistema procura um complementar ativo para o setor e cargo do funcionário. Se não houver combinação exata, inclui os complementares individuais de setor e cargo que estiverem ativos.
+- **RF15:** O avaliador atribui uma nota inteira de `0` a `10` a cada pergunta ativa de todas as partes atribuídas. A tela mostra quantidade e progresso por parte e permite observações opcionais.
+- **RF16:** O envio registra o ID, o nome e o tipo de cada modelo, além do enunciado, da ordem e da nota de cada resposta. Os resultados complementares são armazenados por modelo e exibidos separadamente no histórico. Os resultados legados mantêm a média e a classificação já registradas.
 - **RF17:** Um mesmo funcionário pode ser avaliado em vários ciclos ao longo do tempo (histórico evolutivo), limitado a **1 avaliação por ciclo**.
 
 ### Módulo 5: Motor de Pontuação, Alertas e Relatórios Gerenciais
-- **RF18:** Cálculo automático da média (`average_score`, 2 casas decimais) e classificação sem lacunas:
+- **RF18:** A média oficial (`average_score`) usa exclusivamente as notas do padrão institucional, arredondadas para duas casas decimais antes da classificação. Dashboard, relatórios, comparativos e CSV usam o resultado oficial armazenado. A classificação segue estas faixas:
   - **Crítico / Alerta Grave (`critical` — Vermelho):** média `< 6.00` (ex.: `5.90` já é nota vermelha; sinaliza risco de desligamento).
   - **Atenção / Advertência (`warning` — Amarelo):** média `>= 6.00` e `< 8.00` (ex.: `6.00` até `7.99`; sinaliza chamar o funcionário para conversa).
   - **Bom Desempenho (`good` — Azul/Verde):** média `>= 8.00` e `<= 9.00`.

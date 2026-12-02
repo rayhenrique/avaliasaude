@@ -97,7 +97,18 @@
                     <div><dt class="font-semibold">Nome</dt><dd x-text="selected.name"></dd></div>
                     <div><dt class="font-semibold">E-mail</dt><dd class="break-all" x-text="selected.email"></dd></div>
                     <div><dt class="font-semibold">Perfil</dt><dd x-text="roles[selected.role]"></dd></div>
-                    <div><dt class="font-semibold">Setor</dt><dd x-text="selected.department?.name ?? '—'"></dd></div>
+                    <div><dt class="font-semibold" x-text="selected.role === 'coordenador' ? 'Setor principal' : 'Setor'"></dt><dd x-text="selected.department?.name ?? '—'"></dd></div>
+                    <div class="sm:col-span-2" x-show="selected.role === 'coordenador'">
+                        <dt class="font-semibold">Demais setores vinculados</dt>
+                        <dd>
+                            <ul class="list-inside list-disc" x-show="selected.coordinator_departments.some(sector => sector.id !== selected.department_id)">
+                                <template x-for="sector in selected.coordinator_departments.filter(sector => sector.id !== selected.department_id)" :key="sector.id">
+                                    <li x-text="sector.name + (sector.is_available ? '' : ' (indisponível)')"></li>
+                                </template>
+                            </ul>
+                            <span x-show="!selected.coordinator_departments.some(sector => sector.id !== selected.department_id)">Nenhum</span>
+                        </dd>
+                    </div>
                     <div><dt class="font-semibold">Status da conta</dt><dd x-text="selected.is_active ? 'Ativo' : 'Inativo'"></dd></div>
                     <div><dt class="font-semibold">Aprovação</dt><dd x-text="approvals[selected.approval_status]"></dd></div>
                     <div><dt class="font-semibold">Data do cadastro</dt><dd class="tabular-nums" x-text="formatDate(selected.created_at)"></dd></div>
@@ -130,16 +141,16 @@
                     </label>
                     <label class="min-w-0">
                         <span class="ui-label">Perfil</span>
-                        <x-ui.select x-model="values.role" x-bind:disabled="ownAccount" aria-describedby="user-role-error" x-bind:aria-invalid="Boolean(fieldError('role'))" required>
+                        <x-ui.select x-model="values.role" @change="$nextTick(() => changeRole())" x-bind:disabled="ownAccount" aria-describedby="user-role-error" x-bind:aria-invalid="Boolean(fieldError('role'))" required>
                             <option value="">Selecione um perfil</option>
                             <template x-for="(label, value) in roles" :key="value"><option :value="value" x-text="label"></option></template>
                         </x-ui.select>
                         <span id="user-role-error" class="text-red-700" x-text="fieldError('role')"></span>
                     </label>
-                    <label class="min-w-0">
-                        <span class="ui-label" x-text="values.role === 'coordenador' ? 'Setor obrigatório' : 'Setor opcional'"></span>
-                        <x-ui.select x-model="values.department_id" x-bind:required="values.role === 'coordenador'"
-                            aria-describedby="user-sector-error" x-bind:aria-invalid="Boolean(fieldError('department_id'))">
+                    <label class="min-w-0" x-show="values.role !== 'coordenador'">
+                        <span class="ui-label">Setor opcional</span>
+                        <x-ui.select x-model="values.department_id"
+                            aria-describedby="user-optional-sector-error" x-bind:aria-invalid="Boolean(fieldError('department_id'))">
                             <option value="">Selecione um setor</option>
                             <template x-if="selected?.department_id && !departments.some(sector => sector.is_active && sector.id === selected.department_id)">
                                 <option :value="selected.department_id" x-text="(selected.department?.name ?? 'Setor atual') + ' (vínculo atual)'"></option>
@@ -148,8 +159,37 @@
                                 <option :value="sector.id" x-text="sector.name"></option>
                             </template>
                         </x-ui.select>
-                        <span id="user-sector-error" class="text-red-700" x-text="fieldError('department_id')"></span>
+                        <span id="user-optional-sector-error" class="text-red-700" x-text="fieldError('department_id')"></span>
                     </label>
+                    <template x-if="values.role === 'coordenador'">
+                        <fieldset class="min-w-0 space-y-2 rounded-xl border border-line p-3 sm:col-span-2" aria-describedby="coordinator-sectors-help coordinator-sectors-error">
+                            <legend class="ui-label px-1">Setores vinculados</legend>
+                            <p id="coordinator-sectors-help" class="text-sm">Marque os setores aos quais o coordenador terá acesso.</p>
+                            <p class="text-sm" x-show="!departmentChoices.length">Nenhum setor ativo está disponível.</p>
+                            <div class="grid max-h-52 gap-x-3 overflow-y-auto sm:grid-cols-2">
+                                <template x-for="sector in departmentChoices" :key="sector.id">
+                                    <label class="flex min-h-11 items-center gap-2 text-sm">
+                                        <input class="size-5 shrink-0 accent-brand" type="checkbox" :checked="values.department_ids.includes(sector.id)"
+                                            :disabled="!sector.is_available && !values.department_ids.includes(sector.id)"
+                                            @change="toggleDepartment(sector, $event.target.checked)">
+                                        <span x-text="sector.name + (sector.is_available ? '' : ' (indisponível)')"></span>
+                                    </label>
+                                </template>
+                            </div>
+                            <p id="coordinator-sectors-error" class="text-sm text-critical" x-text="fieldError('department_ids')"></p>
+                            <label class="block min-w-0">
+                                <span class="ui-label">Setor principal</span>
+                                <x-ui.select x-model="values.department_id" aria-describedby="coordinator-primary-error"
+                                    x-bind:aria-invalid="Boolean(fieldError('department_id'))" required>
+                                    <option value="">Selecione um dos setores vinculados</option>
+                                    <template x-for="sector in primaryChoices" :key="sector.id">
+                                        <option :value="sector.id" x-text="sector.name + (sector.is_available ? '' : ' (indisponível)')"></option>
+                                    </template>
+                                </x-ui.select>
+                                <span id="coordinator-primary-error" class="text-sm text-critical" x-text="fieldError('department_id')"></span>
+                            </label>
+                        </fieldset>
+                    </template>
                     <template x-if="!selected">
                         <div class="grid gap-3 sm:col-span-2 sm:grid-cols-2">
                             @include('panel.user-password-fields')
@@ -160,7 +200,28 @@
             </form>
         </template>
 
-        <template x-if="selected && mode && mode !== 'detail' && mode !== 'edit'">
+        <template x-if="mode === 'links' && selected">
+            <div class="space-y-4">
+                <p class="break-words font-semibold" x-text="selected.name"></p>
+                <template x-if="values.role === 'coordenador'">
+                    <div>
+                        <p class="font-semibold">Setores após salvar</p>
+                        <ul class="list-inside list-disc">
+                            <template x-for="sector in linkedChoices" :key="sector.id">
+                                <li x-text="sector.name + (String(sector.id) === values.department_id ? ' (principal)' : '')"></li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+                <p x-show="values.role !== 'coordenador'">A alteração de perfil remove os vínculos de coordenador.</p>
+                <div class="flex flex-wrap gap-2">
+                    <x-ui.button @click="save(true)" x-bind:disabled="busy">Confirmar alterações</x-ui.button>
+                    <x-ui.button variant="secondary" @click="mode = 'edit'" x-bind:disabled="busy">Voltar à edição</x-ui.button>
+                </div>
+            </div>
+        </template>
+
+        <template x-if="selected && mode && !['detail', 'edit', 'links'].includes(mode)">
             <form class="space-y-4" @submit.prevent="runAction()">
                 <p class="break-words font-semibold" x-text="selected.name"></p>
                 <p x-text="actionDescription"></p>

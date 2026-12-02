@@ -8,9 +8,12 @@ use App\Http\Requests\UserFilterRequest;
 use App\Http\Requests\UserPasswordRequest;
 use App\Http\Requests\UserRejectRequest;
 use App\Http\Requests\UserRequest;
+use App\Models\Department;
 use App\Models\User;
 use App\Services\UserManagementService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,7 +27,7 @@ class UserController extends Controller
         $direction = $filters['direction'] ?? 'asc';
 
         $users = User::query()
-            ->with('department:id,name')
+            ->with($this->departmentRelations())
             ->when(filled($filters['search'] ?? null), function (Builder $query) use ($filters): void {
                 $term = (string) $filters['search'];
                 $query->where(fn (Builder $query) => $query
@@ -32,7 +35,9 @@ class UserController extends Controller
                     ->orWhereLike('email', '%'.$term.'%'));
             })
             ->when($filters['role'] ?? null, fn (Builder $query, string $role) => $query->where('role', $role))
-            ->when($filters['department_id'] ?? null, fn (Builder $query, int|string $department) => $query->where('department_id', $department))
+            ->when($filters['department_id'] ?? null, fn (Builder $query, int|string $department) => $query
+                ->where(fn (Builder $users) => $users->where('department_id', $department)
+                    ->orWhereHas('coordinatorDepartments', fn (Builder $sectors) => $sectors->withTrashed()->whereKey($department))))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('is_active', $status === 'active'))
             ->when($filters['approval'] ?? null, fn (Builder $query, string $approval) => $query->where('approval_status', $approval))
             ->orderBy($sort, $direction)
@@ -94,9 +99,19 @@ class UserController extends Controller
 
     private function respond(User $user, int $status = 200): JsonResponse
     {
-        $user->load('department:id,name');
+        $user->load($this->departmentRelations());
 
         return response()->json($this->payload($user), $status);
+    }
+
+    /** @return array<string, \Closure> */
+    private function departmentRelations(): array
+    {
+        $select = static function (BelongsTo|BelongsToMany $relation): void {
+            $relation->withTrashed()->select(['departments.id', 'departments.name', 'departments.is_active', 'departments.deleted_at']);
+        };
+
+        return ['department' => $select, 'coordinatorDepartments' => $select];
     }
 
     /** @return array<string, mixed> */
@@ -112,6 +127,11 @@ class UserController extends Controller
                 'id' => $user->department->getKey(),
                 'name' => $user->department->name,
             ],
+            'coordinator_departments' => $user->coordinatorDepartments->map(fn (Department $department): array => [
+                'id' => $department->id,
+                'name' => $department->name,
+                'is_available' => $department->is_active && ! $department->trashed(),
+            ])->values()->all(),
             'approval_status' => $user->approval_status->value,
             'approved_at' => $user->approved_at?->toIso8601String(),
             'rejection_reason' => $user->rejection_reason,

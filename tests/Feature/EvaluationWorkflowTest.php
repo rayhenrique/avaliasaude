@@ -28,6 +28,7 @@ class EvaluationWorkflowTest extends TestCase
     public function test_managers_edit_cycle_dates_and_transition_draft_to_open_to_closed(): void
     {
         $manager = User::factory()->create(['role' => UserRole::Secretario]);
+        EvaluationTemplate::factory()->standard()->has(TemplateQuestion::factory(), 'questions')->create();
         $this->actingAs($manager);
         $fields = ['name' => 'Ciclo de teste', 'starts_at' => '2026-02-01', 'ends_at' => '2026-03-01'];
         $this->postJson(route('cycles.store'), [...$fields, 'ends_at' => '2026-01-30'])->assertUnprocessable()
@@ -59,7 +60,7 @@ class EvaluationWorkflowTest extends TestCase
         $this->actingAs($actor);
         $this->getJson(route('evaluations.eligible', $cycle))->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.evaluated', false);
         $this->getJson(route('evaluations.questionnaire', [$cycle, $employee]))
-            ->assertOk()->assertJsonCount(2, 'questions')->assertJsonPath('questions.0.id', $first->id);
+            ->assertOk()->assertJsonCount(2, 'questionnaires.0.questions')->assertJsonPath('questionnaires.0.questions.0.id', $first->id);
         $this->getJson(route('evaluations.questionnaire', [$cycle, $other]))->assertForbidden();
         $this->getJson(route('evaluations.questionnaire', [$cycle, $inactive]))->assertForbidden();
 
@@ -84,7 +85,8 @@ class EvaluationWorkflowTest extends TestCase
         $oldDepartment = $employee->department_id;
         $oldJob = $employee->job_title_id;
         $employee->update(['department_id' => Department::factory()->create()->id, 'job_title_id' => JobTitle::factory()->create()->id]);
-        $this->getJson(route('evaluations.show', $response->json('id')))->assertOk()
+        $this->getJson(route('evaluations.show', $response->json('id')))->assertForbidden();
+        $this->actingAs(User::factory()->create())->getJson(route('evaluations.show', $response->json('id')))->assertOk()
             ->assertJsonPath('department_id', $oldDepartment)->assertJsonPath('job_title_id', $oldJob)
             ->assertJsonPath('answers.0.question_text_snapshot', $original);
     }
@@ -150,7 +152,7 @@ class EvaluationWorkflowTest extends TestCase
         $employee = Employee::factory()->create();
         $actor = User::factory()->for($employee->department)->create(['role' => UserRole::Coordenador]);
         $cycle = EvaluationCycle::factory()->create(['status' => CycleStatus::Open]);
-        $template = EvaluationTemplate::factory()->for($employee->jobTitle)->for($employee->department)->create();
+        $template = EvaluationTemplate::factory()->standard()->create();
         $first = TemplateQuestion::factory()->for($template)->create(['sort_order' => 1]);
         $second = TemplateQuestion::factory()->for($template)->create(['sort_order' => 2]);
         TemplateQuestion::factory()->for($template)->create(['is_active' => false]);

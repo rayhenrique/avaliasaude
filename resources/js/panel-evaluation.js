@@ -5,11 +5,12 @@ import { collectionState } from './panel-records.js';
 export function evaluationModule(config) {
     return {
         ...collectionState(),
-        cycles: [], cycleId: '', employee: null, template: null, scores: {}, notes: '',
+        cycles: [], cycleId: '', employee: null, questionnaires: [], scores: {}, notes: '',
         loadingCycles: true, loadingQuestionnaire: false, dialogProblem: '',
         formatScore,
         get average() {
-            const values = Object.values(this.scores).filter(Number.isInteger);
+            const standard = this.questionnaires.find((questionnaire) => questionnaire.type === 'standard');
+            const values = standard?.questions.filter((question) => this.answered(question)).map((question) => this.scores[question.id]) ?? [];
             if (values.length === 0) return null;
 
             const sum = values.reduce((total, value) => total + value, 0);
@@ -17,10 +18,14 @@ export function evaluationModule(config) {
         },
         get band() { return this.average === null ? { key: 'neutral', label: 'Sem notas' } : scoreBand(this.average); },
         get complete() {
-            return Boolean(this.template?.questions?.length) && this.template.questions.every((question) => (
-                Number.isInteger(this.scores[question.id]) && this.scores[question.id] >= 0 && this.scores[question.id] <= 10
-            ));
+            return this.questionnaires.some((questionnaire) => questionnaire.type === 'standard' && questionnaire.questions.length)
+                && this.questionnaires.every((questionnaire) => this.answeredCount(questionnaire) === questionnaire.questions.length);
         },
+        answered(question) {
+            const score = this.scores[question.id];
+            return Number.isInteger(score) && score >= 0 && score <= 10;
+        },
+        answeredCount(questionnaire) { return questionnaire.questions.filter((question) => this.answered(question)).length; },
         async init() {
             try {
                 this.cycles = (await allPages(config.cycles)).filter((cycle) => cycle.status === 'open');
@@ -41,15 +46,15 @@ export function evaluationModule(config) {
         async begin(row) {
             if (row.evaluated || this.loadingQuestionnaire) return;
             this.employee = row;
-            this.template = null;
+            this.questionnaires = [];
             this.scores = {};
             this.notes = '';
             this.dialogProblem = '';
             this.loadingQuestionnaire = true;
             if (!this.$refs.dialog.open) this.$refs.dialog.showModal();
             try {
-                this.template = await api(endpoint(config.questionnaire, this.cycleId, row.id));
-                if (!this.template.questions.length) this.dialogProblem = 'O questionário não tem perguntas ativas. Procure o RH.';
+                const result = await api(endpoint(config.questionnaire, this.cycleId, row.id));
+                this.questionnaires = result.questionnaires;
             } catch (error) {
                 this.dialogProblem = error.message;
             } finally {
@@ -65,7 +70,7 @@ export function evaluationModule(config) {
                     answers: this.scores, notes: this.notes || null,
                 });
                 this.$refs.dialog.close();
-                this.message = 'Avaliação registrada. Média final: ' + formatScore(saved.average_score) + '.';
+                this.message = 'Avaliação registrada com média oficial de ' + formatScore(saved.average_score) + '.';
                 await this.load(this.pagination.current_page);
             } catch (error) {
                 this.dialogProblem = error.message;

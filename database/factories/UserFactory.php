@@ -21,6 +21,15 @@ class UserFactory extends Factory
      */
     protected static ?string $password;
 
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            if ($user->role === UserRole::Coordenador && $user->department_id !== null) {
+                $user->coordinatorDepartments()->attach($user->department_id);
+            }
+        });
+    }
+
     /**
      * Define the model's default state.
      *

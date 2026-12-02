@@ -112,3 +112,21 @@ A tabela `departments` começa vazia. Todos os setores serão cadastrados manual
 - [x] Cobrir sincronização, erros, idempotência e modal com testes, preservando a suíte anterior.
 - [x] Validar suíte completa, Pint, sintaxe, rotas, Composer, build e integridade dos bancos.
 - [ ] Executar a sincronização real na VPS após o próximo deploy autorizado.
+
+## Fase 10A — Coordenadores com múltiplos setores
+
+- [x] Criar `coordinator_department` com chaves estrangeiras, unicidade e preenchimento dos vínculos legados.
+- [x] Preservar o setor principal em `users.department_id` e criar o vínculo inicial no cadastro público pendente.
+- [x] Permitir ao Superadmin consultar, adicionar e remover vínculos e trocar o setor principal no módulo Usuários.
+- [x] Aplicar os vínculos ativos em setores, funcionários, avaliações, histórico, dashboard, relatórios e CSV.
+- [x] Bloquear transferências de funcionários por coordenadores e revogar acesso na remoção de vínculos.
+- [x] Validar a migration, o fluxo de gestão, o isolamento, a interface e a regressão da Fase 9.
+
+## Fase 10B — Questionário institucional e complementares
+
+- [x] Adicionar escopos de questionários com unicidade por escopo ativo e exigir padrão com pergunta ativa para abrir ciclos.
+- [x] Resolver o padrão e os complementares pelo setor e cargo do funcionário, com prioridade para a combinação exata.
+- [x] Exigir as respostas atribuídas e manter uma avaliação por funcionário e ciclo com média e classificação oficiais do padrão.
+- [x] Arquivar snapshots e resultados por parte, preservar as avaliações legadas e proteger modelos ativos durante ciclos abertos.
+- [x] Adaptar as telas de questionários, avaliação e detalhes do histórico.
+- [x] Validar migration, suíte, permissões, concorrência, dashboard, relatórios, CSV e interface.

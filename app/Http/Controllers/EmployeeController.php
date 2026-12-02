@@ -8,23 +8,21 @@ use App\Enums\UserRole;
 use App\Http\Requests\DirectorySearchRequest;
 use App\Http\Requests\EmployeeRequest;
 use App\Models\Employee;
-use Illuminate\Database\UniqueConstraintViolationException;
+use App\Services\EmployeeManagementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
     public function index(DirectorySearchRequest $request): JsonResponse
     {
         $actor = $request->user();
-        $department = $actor->role === UserRole::Coordenador ? $actor->department_id : null;
-        Gate::authorize('viewAny', [Employee::class, $department]);
+        Gate::authorize('viewAny', Employee::class);
 
         return response()->json(Employee::query()->with(['department:id,name', 'jobTitle:id,name'])
-            ->when($department !== null, fn ($query) => $query->where('department_id', $department))
+            ->when($actor->role === UserRole::Coordenador, fn ($query) => $query
+                ->whereIn('department_id', $actor->coordinatorDepartmentIds()))
             ->when(filled($term = $request->validated('search')), function ($query) use ($term): void {
                 $cpf = preg_match('/\A[0-9.\- ]+\z/', $term) === 1 ? preg_replace('/[^0-9]/', '', $term) : '';
                 $query->where(fn ($query) => $query->whereLike('name', '%'.$term.'%')
@@ -48,39 +46,14 @@ class EmployeeController extends Controller
         return $this->detail($employee);
     }
 
-    public function store(EmployeeRequest $request): JsonResponse
+    public function store(EmployeeRequest $request, EmployeeManagementService $service): JsonResponse
     {
-        $data = $request->validated();
-        Gate::authorize('create', [Employee::class, (int) $data['department_id']]);
-        abort_if($request->user()->role === UserRole::Coordenador && ! ($data['is_active'] ?? true), 403);
-
-        try {
-            $employee = new Employee($data);
-            $employee->created_by = $request->user()->getKey();
-            $employee->save();
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['cpf' => EmployeeRequest::DUPLICATE_CPF]);
-        }
-
-        return $this->detail($employee->refresh(), 201);
+        return $this->detail($service->create($request->user(), $request->validated()), 201);
     }
 
-    public function update(EmployeeRequest $request, Employee $employee): JsonResponse
+    public function update(EmployeeRequest $request, Employee $employee, EmployeeManagementService $service): JsonResponse
     {
-        $data = $request->validated();
-        try {
-            $employee = DB::transaction(function () use ($employee, $data): Employee {
-                $current = Employee::query()->lockForUpdate()->findOrFail($employee->getKey());
-                Gate::authorize('update', [$current, (int) ($data['department_id'] ?? $current->department_id)]);
-                $current->update($data);
-
-                return $current;
-            }, 3);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['cpf' => EmployeeRequest::DUPLICATE_CPF]);
-        }
-
-        return $this->detail($employee);
+        return $this->detail($service->update($request->user(), $employee, $request->validated()));
     }
 
     public function destroy(Employee $employee): Response

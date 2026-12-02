@@ -51,7 +51,7 @@ class DatabaseTextValidationTest extends TestCase
         if ($resource === 'evaluation') {
             $employee = Employee::factory()->create();
             $cycle = EvaluationCycle::factory()->create(['status' => CycleStatus::Open]);
-            $template = EvaluationTemplate::factory()->for($employee->jobTitle)->create();
+            $template = EvaluationTemplate::factory()->standard()->create();
             $question = TemplateQuestion::factory()->for($template)->create();
 
             return [route('evaluations.store', [$cycle, $employee]), ['answers' => [$question->id => 6]]];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\CycleStatus;
+use App\Enums\UserRole;
 use App\Models\Employee;
 use App\Models\Evaluation;
 use App\Models\EvaluationCycle;
@@ -19,19 +20,21 @@ class EvaluationPolicy extends AccessPolicy
 
     public function view(User $user, Evaluation $evaluation): bool
     {
-        return $this->viewAny($user, $evaluation->department_id);
+        return $this->viewAny($user, $evaluation->department_id)
+            && ($user->role !== UserRole::Coordenador
+                || $evaluation->employee()->whereIn('employees.department_id', $user->coordinatorDepartmentIds())->exists());
     }
 
     public function evaluateCycle(User $user, EvaluationCycle $cycle): bool
     {
         return $cycle->status === CycleStatus::Open
-            && ($this->allows($user, ...self::ADMIN_AND_HR) || $this->coordinatorInDepartment($user, $user->department_id));
+            && ($this->allows($user, ...self::ADMIN_AND_HR) || $this->coordinatorInDepartment($user, null));
     }
 
     public function create(User $user, ?Employee $employee = null, ?EvaluationCycle $cycle = null): bool
     {
         return $employee !== null && $employee->is_active && ! $employee->trashed()
-            && $cycle !== null && $this->evaluateCycle($user, $cycle)
+            && $cycle?->status === CycleStatus::Open
             && ($this->allows($user, ...self::ADMIN_AND_HR) || $this->coordinatorInDepartment($user, $employee->department_id));
     }
 }

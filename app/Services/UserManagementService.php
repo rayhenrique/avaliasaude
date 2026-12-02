@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 class UserManagementService
 {
     /**
-     * @param  array{name: string, email: string, password: string, role: string, department_id?: int|string|null, is_active?: bool}  $attributes
+     * @param  array{name: string, email: string, password: string, role: string, department_id?: int|null, department_ids?: list<int>, is_active?: bool}  $attributes
      */
     public function create(User $actor, array $attributes): User
     {
@@ -43,6 +43,10 @@ class UserManagementService
                 $user->is_active = (bool) ($attributes['is_active'] ?? true);
                 $user->save();
 
+                if ($role === UserRole::Coordenador) {
+                    $this->syncCoordinatorDepartments($actor, $user, $attributes['department_ids'] ?? null);
+                }
+
                 $this->log('user.created', $actor, $user, [
                     'role' => $role->value,
                     'department_id' => $user->department_id,
@@ -57,7 +61,7 @@ class UserManagementService
     }
 
     /**
-     * @param  array{name?: string, email?: string, role?: string, department_id?: int|string|null}  $attributes
+     * @param  array{name?: string, email?: string, role?: string, department_id?: int|null, department_ids?: list<int>}  $attributes
      */
     public function update(User $actor, User $target, array $attributes): User
     {
@@ -87,8 +91,10 @@ class UserManagementService
                 $current->name = trim((string) ($attributes['name'] ?? $current->name));
                 $current->email = Str::lower(trim((string) ($attributes['email'] ?? $current->email)));
                 $current->role = $role;
-                if (array_key_exists('department_id', $attributes) || ($previousRole !== $role && $role === UserRole::Coordenador)) {
-                    $departmentId = array_key_exists('department_id', $attributes) ? $attributes['department_id'] : $current->department_id;
+                $departmentChanged = array_key_exists('department_id', $attributes);
+                $becameCoordinator = $previousRole !== $role && $role === UserRole::Coordenador;
+                if ($departmentChanged || $becameCoordinator) {
+                    $departmentId = $departmentChanged ? $attributes['department_id'] : $current->department_id;
                     $current->department()->associate($this->resolveDepartment($role, $departmentId));
                 }
 
@@ -101,6 +107,17 @@ class UserManagementService
                 }
 
                 $current->save();
+
+                if ($role === UserRole::Coordenador) {
+                    if ($becameCoordinator || $departmentChanged || array_key_exists('department_ids', $attributes)) {
+                        $this->syncCoordinatorDepartments($actor, $current, $attributes['department_ids'] ?? null);
+                    } elseif ($current->department_id === null || ! $current->coordinatorDepartments()
+                        ->withTrashed()->whereKey($current->department_id)->exists()) {
+                        throw ValidationException::withMessages(['department_id' => 'Vincule um setor principal ao coordenador.']);
+                    }
+                } elseif ($previousRole === UserRole::Coordenador) {
+                    $current->coordinatorDepartments()->detach();
+                }
 
                 $this->log('user.updated', $actor, $current, [
                     'role' => $role->value,
@@ -120,6 +137,9 @@ class UserManagementService
         return DB::transaction(function () use ($actor, $target): User {
             $this->authorizeActor($actor);
             $current = User::query()->lockForUpdate()->findOrFail($target->getKey());
+            if ($current->role === UserRole::Coordenador) {
+                $this->requireActivePrimaryDepartment($current);
+            }
             $current->is_active = true;
             $current->save();
 
@@ -194,6 +214,10 @@ class UserManagementService
             $current = User::query()->lockForUpdate()->findOrFail($target->getKey());
             Gate::forUser($actor)->authorize($status === ApprovalStatus::Approved ? 'approve' : 'reject', $current);
 
+            if ($status === ApprovalStatus::Approved) {
+                $this->requireActivePrimaryDepartment($current);
+            }
+
             $current->approval_status = $status;
             $current->approved_by = $actor->getKey();
             $current->approved_at = now();
@@ -233,6 +257,39 @@ class UserManagementService
         }
 
         return $department;
+    }
+
+    private function requireActivePrimaryDepartment(User $user): void
+    {
+        if ($user->department_id === null || ! $user->coordinatorDepartmentIds()->whereKey($user->department_id)->sharedLock()->exists()) {
+            throw ValidationException::withMessages(['department_id' => 'Vincule um setor principal ativo ao coordenador.']);
+        }
+    }
+
+    /** @param list<int>|null $requested */
+    private function syncCoordinatorDepartments(User $actor, User $user, ?array $requested): void
+    {
+        $primary = $user->department_id;
+        $relationship = $user->coordinatorDepartments();
+        $existing = $relationship->allRelatedIds()->map(fn ($id): int => (int) $id)->all();
+        $selected = $requested ?? array_unique([...$existing, $primary]);
+
+        if ($primary === null || ! in_array($primary, $selected, true)) {
+            throw ValidationException::withMessages(['department_id' => 'O setor principal deve estar entre os setores vinculados.']);
+        }
+
+        $requiredActive = array_unique([$primary, ...array_diff($selected, $existing)]);
+        $available = Department::query()->whereKey($requiredActive)->where('is_active', true)
+            ->orderBy('id')->lockForUpdate()->get(['id']);
+        if ($available->count() !== count($requiredActive)) {
+            throw ValidationException::withMessages(['department_ids' => 'O setor principal e os novos vínculos devem usar setores ativos.']);
+        }
+
+        $assignments = [];
+        foreach ($selected as $id) {
+            $assignments[$id] = in_array($id, $existing, true) ? [] : ['assigned_by' => $actor->getKey()];
+        }
+        $relationship->sync($assignments);
     }
 
     /** @return Collection<int, User> */

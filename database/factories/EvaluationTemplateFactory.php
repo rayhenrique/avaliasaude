@@ -21,4 +21,9 @@ class EvaluationTemplateFactory extends Factory
             'is_active' => true,
         ];
     }
+
+    public function standard(): static
+    {
+        return $this->state(['job_title_id' => null, 'department_id' => null]);
+    }
 }

@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\EvaluationClassification;
+use App\Enums\UserRole;
 use Database\Factories\EvaluationFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,6 +40,18 @@ class Evaluation extends Model
             'classification' => EvaluationClassification::class,
             'submitted_at' => 'datetime',
         ];
+    }
+
+    /** @param Builder<Evaluation> $query */
+    #[Scope]
+    protected function visibleTo(Builder $query, User $user): void
+    {
+        if ($user->role === UserRole::Coordenador) {
+            $departments = $user->coordinatorDepartmentIds();
+            $query->whereIn('evaluations.department_id', $departments)
+                ->whereHas('employee', fn (Builder $employee) => $employee
+                    ->whereIn('employees.department_id', $departments));
+        }
     }
 
     /** @return BelongsTo<EvaluationCycle, $this> */
@@ -87,5 +102,11 @@ class Evaluation extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(EvaluationAnswer::class);
+    }
+
+    /** @return HasMany<EvaluationQuestionnaire, $this> */
+    public function questionnaires(): HasMany
+    {
+        return $this->hasMany(EvaluationQuestionnaire::class)->orderBy('position');
     }
 }

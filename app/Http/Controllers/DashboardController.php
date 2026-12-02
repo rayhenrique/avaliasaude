@@ -19,7 +19,7 @@ class DashboardController extends Controller
 {
     public function __invoke(DashboardRequest $request): View|JsonResponse
     {
-        $department = $request->departmentScope();
+        $user = $request->user();
         $cycleId = $request->validated('evaluation_cycle_id');
         if ($cycleId !== null) {
             $cycle = EvaluationCycle::query()->findOrFail($cycleId);
@@ -29,7 +29,7 @@ class DashboardController extends Controller
                 ->orderByDesc('starts_at')->orderByDesc('id')->first();
         }
 
-        $evaluations = Evaluation::query()->when($department !== null, fn ($query) => $query->where('department_id', $department));
+        $evaluations = Evaluation::query()->visibleTo($user);
         $byClassification = array_fill_keys(array_column(EvaluationClassification::cases(), 'value'), 0);
 
         foreach ((clone $evaluations)->toBase()->selectRaw('classification, count(*) as total')->groupBy('classification')->get() as $row) {
@@ -38,7 +38,8 @@ class DashboardController extends Controller
 
         $sectors = Department::query()
             ->select(['id', 'name'])
-            ->when($department !== null, fn ($query) => $query->whereKey($department))
+            ->when($user->role === UserRole::Coordenador, fn ($query) => $query
+                ->whereIn('departments.id', $user->coordinatorDepartmentIds()))
             ->orderBy('name')->orderBy('id')
             ->withCount([
                 'employees as eligible_count' => fn ($query) => $query->where('is_active', true),
@@ -72,7 +73,7 @@ class DashboardController extends Controller
         }
 
         $cycleOptions = EvaluationCycle::query()
-            ->when($request->user()->role === UserRole::Coordenador, fn ($query) => $query->where('status', CycleStatus::Open))
+            ->when($user->role === UserRole::Coordenador, fn ($query) => $query->where('status', CycleStatus::Open))
             ->orderByDesc('starts_at')->orderByDesc('id')->get(['id', 'name']);
 
         return view('dashboard', compact('metrics', 'cycleOptions'));

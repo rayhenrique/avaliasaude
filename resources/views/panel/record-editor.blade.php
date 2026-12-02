@@ -1,4 +1,8 @@
 <form class="mt-4 grid gap-4" x-show="mode === 'edit'" @submit.prevent="saveRecord()">
+    @if ($section === 'questionarios')
+        <p class="text-sm">Deixe setor e cargo em branco para o padrão institucional. Modelos ativos ficam bloqueados enquanto houver ciclo aberto.</p>
+        <p class="text-sm font-semibold" x-text="scopeLabel(values)" aria-live="polite"></p>
+    @endif
     <template x-for="entry in editorFields" :key="entry.name">
         <div class="panel-field">
             <label class="ui-label" :for="'field-' + entry.name" x-text="entry.label"></label>
@@ -8,9 +12,9 @@
             </template>
             <template x-if="entry.type === 'select'">
                 <x-ui.select ::id="'field-' + entry.name" ::name="entry.name" x-model="values[entry.name]" ::required="entry.required"
-                    ::disabled="busy || (entry.name === 'department_id' && config.ownDepartment !== null && config.kind === 'funcionarios')"
+                    ::disabled="busy || (entry.name === 'department_id' && config.coordinator && selected && config.kind === 'funcionarios')"
                     ::aria-invalid="Boolean(fieldError(entry.name))" ::aria-describedby="'error-' + entry.name">
-                    <option value="" x-text="entry.required ? 'Selecione' : 'Geral do cargo'"></option>
+                    <option value="" x-text="entry.required ? 'Selecione' : (entry.lookup === 'jobs' ? 'Sem cargo' : 'Sem setor')"></option>
                     <template x-for="option in lookup[entry.lookup]" :key="option.id"><option :value="String(option.id)" x-text="option.name"></option></template>
                 </x-ui.select>
             </template>

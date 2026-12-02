@@ -49,20 +49,19 @@ class PanelPageController extends Controller
         $defaults = [
             'kind' => $section,
             'coordinator' => $coordinator,
-            'ownDepartment' => $coordinator ? $user->department_id : null,
+            'primaryDepartment' => $coordinator ? $user->department_id : null,
             'departments' => route('departments.index'),
             'jobs' => route('job-titles.index'),
         ];
 
         if (isset(self::RECORDS[$section])) {
             [$resource, $model, $parameter] = self::RECORDS[$section];
-            $arguments = $section === 'funcionarios' ? [$model, $defaults['ownDepartment']] : $model;
 
             return [...$defaults,
                 'list' => route($resource.'.index'),
                 'store' => route($resource.'.store'),
                 'item' => route($resource.'.show', [$parameter => '__id__']),
-                'canWrite' => Gate::allows('create', $arguments),
+                'canWrite' => Gate::allows('create', $model),
                 'canDelete' => in_array($section, ['setores', 'cargos', 'funcionarios'], true) && Gate::allows('delete', new $model),
                 'history' => route('panel.module', ['section' => 'relatorios']),
                 ...match ($section) {

@@ -21,7 +21,7 @@ class EmployeeRequest extends FormRequest
         $department = $this->departmentId($employee);
 
         return $employee === null
-            ? $this->user()->can('create', [Employee::class, $department ?? $this->user()->department_id])
+            ? $this->user()->can('create', [Employee::class, $department])
             : $this->user()->can('update', [$employee, $department]);
     }
 

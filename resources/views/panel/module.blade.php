@@ -12,7 +12,7 @@
                 'setores' => 'Consulte os setores da Secretaria Municipal de Saúde.',
                 'cargos' => 'Consulte os cargos usados nos cadastros e questionários.',
                 'funcionarios' => 'Consulte a equipe por nome ou CPF e acesse o histórico avaliativo.',
-                'questionarios' => 'Organize perguntas por cargo e por setor.',
+                'questionarios' => 'Configure o padrão institucional e os questionários complementares por setor e cargo.',
                 'ciclos' => 'Consulte os períodos de avaliação e o status de cada ciclo.',
                 'avaliacoes' => 'Selecione um ciclo aberto para avaliar os funcionários disponíveis.',
                 'relatorios' => 'Filtre e consulte o histórico das avaliações.',

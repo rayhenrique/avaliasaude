@@ -44,12 +44,14 @@ class EvaluationTemplateController extends Controller
     public function duplicate(EvaluationTemplateRequest $request, EvaluationTemplate $template, TemplateDuplicatorService $service): JsonResponse
     {
         $department = $request->validated('department_id');
+        $job = $request->validated('job_title_id');
 
         return response()->json($service->duplicate(
             $request->user(),
             $template,
-            (int) $request->validated('job_title_id'),
+            $job === null ? null : (int) $job,
             $department === null ? null : (int) $department,
+            $request->boolean('is_active', true),
         ), 201);
     }
 }
