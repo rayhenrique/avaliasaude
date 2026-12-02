@@ -61,7 +61,7 @@
                 <tr>
                     <th scope="col">Usuário</th>
                     <th scope="col">Perfil</th>
-                    <th scope="col">Setor</th>
+                    <th scope="col">Setores</th>
                     <th scope="col">Status da conta</th>
                     <th scope="col">Aprovação</th>
                     <th scope="col"><span class="sr-only">Ações</span></th>
@@ -75,7 +75,19 @@
                             <span class="block max-w-80 wrap-anywhere text-sm font-normal text-slate-600" x-text="row.email"></span>
                         </th>
                         <td data-label="Perfil" x-text="roles[row.role]"></td>
-                        <td data-label="Setor" x-text="row.department?.name ?? '—'"></td>
+                        <td data-label="Setores">
+                            <div>
+                                <span x-show="!userSectors(row).length">—</span>
+                                <ul class="space-y-1" x-show="userSectors(row).length">
+                                    <template x-for="sector in userSectors(row)" :key="sector.id">
+                                        <li class="flex flex-wrap items-center gap-1.5">
+                                            <span x-text="sector.label"></span>
+                                            <span class="ui-badge ui-badge-good" x-show="sector.primary">Principal</span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </td>
                         <td data-label="Status da conta"><span class="ui-badge" :class="row.is_active ? 'ui-badge-highlight' : 'ui-badge-neutral'" x-text="row.is_active ? 'Ativo' : 'Inativo'"></span></td>
                         <td data-label="Aprovação"><span class="ui-badge" :class="{pending: 'ui-badge-warning', approved: 'ui-badge-highlight', rejected: 'ui-badge-critical'}[row.approval_status]" x-text="approvals[row.approval_status]"></span></td>
                         <td data-label="Ações"><x-ui.button variant="secondary" @click="details(row)" x-bind:aria-label="'Ver dados de ' + row.name">Ver dados</x-ui.button></td>
@@ -101,12 +113,12 @@
                     <div class="sm:col-span-2" x-show="selected.role === 'coordenador'">
                         <dt class="font-semibold">Demais setores vinculados</dt>
                         <dd>
-                            <ul class="list-inside list-disc" x-show="selected.coordinator_departments.some(sector => sector.id !== selected.department_id)">
-                                <template x-for="sector in selected.coordinator_departments.filter(sector => sector.id !== selected.department_id)" :key="sector.id">
+                            <ul class="list-inside list-disc" x-show="(selected.coordinator_departments ?? []).some(sector => sector.id !== selected.department_id)">
+                                <template x-for="sector in (selected.coordinator_departments ?? []).filter(sector => sector.id !== selected.department_id)" :key="sector.id">
                                     <li x-text="sector.name + (sector.is_available ? '' : ' (indisponível)')"></li>
                                 </template>
                             </ul>
-                            <span x-show="!selected.coordinator_departments.some(sector => sector.id !== selected.department_id)">Nenhum</span>
+                            <span x-show="!(selected.coordinator_departments ?? []).some(sector => sector.id !== selected.department_id)">Nenhum</span>
                         </dd>
                     </div>
                     <div><dt class="font-semibold">Status da conta</dt><dd x-text="selected.is_active ? 'Ativo' : 'Inativo'"></dd></div>

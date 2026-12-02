@@ -48,6 +48,19 @@ export function userModule(config) {
         get linkedChoices() {
             return this.departmentChoices.filter((sector) => this.values.department_ids?.includes(sector.id));
         },
+        userSectors(row) {
+            if (row?.role === 'coordenador') {
+                const linked = row.coordinator_departments ?? [];
+                if (linked.length) {
+                    return linked.map((sector) => ({
+                        id: sector.id,
+                        label: sector.name + (sector.is_available ? '' : ' (indisponível)'),
+                        primary: linked.length > 1 && sector.id === row.department_id,
+                    }));
+                }
+            }
+            return row?.department ? [{ id: row.department.id, label: row.department.name, primary: false }] : [];
+        },
         init() {
             this.load();
             this.loadDepartments();

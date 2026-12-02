@@ -260,6 +260,136 @@ class UserManagementTest extends TestCase
             ->assertOk()->assertJsonPath('is_active', false);
     }
 
+    public function test_listing_supports_multiple_sectors_without_duplicates_n_plus_one_or_breaking_legacy_relations(): void
+    {
+        $admin = $this->signInAsSuperadmin();
+        $central = Department::factory()->create(['name' => 'UBS Central']);
+        $north = Department::factory()->create(['name' => 'Atenção Norte']);
+        $inactive = Department::factory()->create(['name' => 'Posto Inativo', 'is_active' => false]);
+        $deleted = Department::factory()->create(['name' => 'Unidade Arquivada']);
+
+        $multiSector = User::factory()->for($central)->create([
+            'name' => 'Coordenadora Multi',
+            'email' => 'multi.setores@saude.example.test',
+            'role' => UserRole::Coordenador,
+        ]);
+        $multiSector->coordinatorDepartments()->syncWithoutDetaching([$north->id, $inactive->id, $deleted->id]);
+        $deleted->delete();
+
+        $singleSector = User::factory()->for($north)->create([
+            'name' => 'Coordenador Único',
+            'email' => 'unico.setor@saude.example.test',
+            'role' => UserRole::Coordenador,
+        ]);
+        $legacyCoordinatorWithoutSector = User::factory()->create([
+            'name' => 'Coordenador Legado Sem Setor',
+            'email' => 'legado.semsetor@saude.example.test',
+            'role' => UserRole::Coordenador,
+            'department_id' => null,
+            'approval_status' => ApprovalStatus::Pending,
+        ]);
+        $hrWithOptionalSector = User::factory()->for($central)->create([
+            'name' => 'Analista RH Setorial',
+            'email' => 'rh.setorial@saude.example.test',
+            'role' => UserRole::Rh,
+        ]);
+        $secretaryWithoutSector = User::factory()->create([
+            'name' => 'Secretaria Geral',
+            'email' => 'secretaria.geral@saude.example.test',
+            'role' => UserRole::Secretario,
+            'department_id' => null,
+        ]);
+
+        $this->assertTrue($central->users()->whereKey($multiSector->id)->exists());
+        $this->assertTrue($central->users()->whereKey($hrWithOptionalSector->id)->exists());
+        $this->assertSame($central->id, $multiSector->department->id);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $listing = $this->getJson(route('users.index', ['sort' => 'name', 'direction' => 'asc']))->assertOk();
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertLessThanOrEqual(5, count($queries));
+        $ids = collect($listing->json('data'))->pluck('id')->all();
+        $this->assertSame($ids, array_values(array_unique($ids)));
+        $this->assertContains($admin->id, $ids);
+
+        $rows = collect($listing->json('data'))->keyBy('id');
+
+        $multiPayload = $rows->get($multiSector->id);
+        $this->assertNotNull($multiPayload);
+        $this->assertSame($central->id, $multiPayload['department_id']);
+        $this->assertSame(['id' => $central->id, 'name' => 'UBS Central'], $multiPayload['department']);
+        $this->assertSame(
+            [
+                ['id' => $central->id, 'name' => 'UBS Central', 'is_available' => true],
+                ['id' => $north->id, 'name' => 'Atenção Norte', 'is_available' => true],
+                ['id' => $inactive->id, 'name' => 'Posto Inativo', 'is_available' => false],
+                ['id' => $deleted->id, 'name' => 'Unidade Arquivada', 'is_available' => false],
+            ],
+            $multiPayload['coordinator_departments'],
+        );
+
+        $this->assertSame(
+            [['id' => $north->id, 'name' => 'Atenção Norte', 'is_available' => true]],
+            $rows->get($singleSector->id)['coordinator_departments'],
+        );
+        $this->assertNull($rows->get($legacyCoordinatorWithoutSector->id)['department']);
+        $this->assertSame([], $rows->get($legacyCoordinatorWithoutSector->id)['coordinator_departments']);
+        $this->assertSame(['id' => $central->id, 'name' => 'UBS Central'], $rows->get($hrWithOptionalSector->id)['department']);
+        $this->assertSame([], $rows->get($hrWithOptionalSector->id)['coordinator_departments']);
+        $this->assertNull($rows->get($secretaryWithoutSector->id)['department']);
+        $this->assertSame([], $rows->get($secretaryWithoutSector->id)['coordinator_departments']);
+
+        foreach ([$central->id => [$multiSector->id, $hrWithOptionalSector->id], $north->id => [$multiSector->id, $singleSector->id], $inactive->id => [$multiSector->id], $deleted->id => [$multiSector->id]] as $sectorId => $expectedIds) {
+            $filtered = $this->getJson(route('users.index', ['department_id' => $sectorId]))->assertOk();
+            $this->assertSame(count($expectedIds), $filtered->json('total'));
+            $this->assertEqualsCanonicalizing($expectedIds, collect($filtered->json('data'))->pluck('id')->all());
+        }
+
+        $this->getJson(route('users.index', ['search' => 'multi.setores@saude']))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.id', $multiSector->id);
+
+        $this->getJson(route('users.index', [
+            'search' => 'Coordenador',
+            'role' => 'coordenador',
+            'department_id' => $north->id,
+            'status' => 'active',
+            'approval' => 'approved',
+        ]))->assertOk()
+            ->assertJsonPath('total', 2);
+    }
+
+    public function test_pagination_with_multi_sector_coordinators_never_duplicates_or_drops_users(): void
+    {
+        $admin = $this->signInAsSuperadmin();
+        [$firstSector, $secondSector] = Department::factory()->count(2)->create()->all();
+
+        foreach (range(1, 16) as $index) {
+            $coordinator = User::factory()->for($firstSector)->create([
+                'name' => sprintf('Coord Paginada %02d', $index),
+                'role' => UserRole::Coordenador,
+            ]);
+            $coordinator->coordinatorDepartments()->syncWithoutDetaching([$secondSector->id]);
+        }
+
+        $pageOne = $this->getJson(route('users.index', ['department_id' => $secondSector->id, 'sort' => 'name', 'direction' => 'asc']))
+            ->assertOk()
+            ->assertJsonPath('total', 16)
+            ->assertJsonCount(15, 'data');
+        $pageTwo = $this->getJson($pageOne->json('next_page_url'))
+            ->assertOk()
+            ->assertJsonPath('current_page', 2)
+            ->assertJsonCount(1, 'data');
+
+        $seenIds = [...collect($pageOne->json('data'))->pluck('id')->all(), ...collect($pageTwo->json('data'))->pluck('id')->all()];
+        $this->assertCount(16, array_unique($seenIds));
+        $this->assertNotContains($admin->id, $seenIds);
+    }
+
     private function signInAsSuperadmin(): User
     {
         $admin = User::factory()->create(['role' => UserRole::Superadmin]);

@@ -20,6 +20,20 @@ use Illuminate\Support\Facades\Gate;
 
 class UserController extends Controller
 {
+    /** @var list<string> */
+    private const array LIST_COLUMNS = [
+        'id',
+        'name',
+        'email',
+        'role',
+        'department_id',
+        'approval_status',
+        'approved_at',
+        'rejection_reason',
+        'is_active',
+        'created_at',
+    ];
+
     public function index(UserFilterRequest $request): JsonResponse
     {
         $filters = $request->validated();
@@ -27,6 +41,7 @@ class UserController extends Controller
         $direction = $filters['direction'] ?? 'asc';
 
         $users = User::query()
+            ->select(self::LIST_COLUMNS)
             ->with($this->departmentRelations())
             ->when(filled($filters['search'] ?? null), function (Builder $query) use ($filters): void {
                 $term = (string) $filters['search'];
@@ -107,16 +122,29 @@ class UserController extends Controller
     /** @return array<string, \Closure> */
     private function departmentRelations(): array
     {
-        $select = static function (BelongsTo|BelongsToMany $relation): void {
-            $relation->withTrashed()->select(['departments.id', 'departments.name', 'departments.is_active', 'departments.deleted_at']);
-        };
+        $columns = ['departments.id', 'departments.name', 'departments.is_active', 'departments.deleted_at'];
 
-        return ['department' => $select, 'coordinatorDepartments' => $select];
+        return [
+            'department' => static function (BelongsTo $relation) use ($columns): void {
+                $relation->withTrashed()->select($columns);
+            },
+            'coordinatorDepartments' => static function (BelongsToMany $relation) use ($columns): void {
+                $relation->withTrashed()->select($columns)->orderBy('departments.name')->orderBy('departments.id');
+            },
+        ];
     }
 
     /** @return array<string, mixed> */
     private function payload(User $user): array
     {
+        $coordinatorDepartments = $user->coordinatorDepartments
+            ->sortBy(fn (Department $department): array => [
+                $department->getKey() !== $user->department_id,
+                mb_strtolower($department->name),
+                $department->getKey(),
+            ])
+            ->values();
+
         return [
             'id' => $user->getKey(),
             'name' => $user->name,
@@ -127,11 +155,11 @@ class UserController extends Controller
                 'id' => $user->department->getKey(),
                 'name' => $user->department->name,
             ],
-            'coordinator_departments' => $user->coordinatorDepartments->map(fn (Department $department): array => [
+            'coordinator_departments' => $coordinatorDepartments->map(fn (Department $department): array => [
                 'id' => $department->id,
                 'name' => $department->name,
                 'is_available' => $department->is_active && ! $department->trashed(),
-            ])->values()->all(),
+            ])->all(),
             'approval_status' => $user->approval_status->value,
             'approved_at' => $user->approved_at?->toIso8601String(),
             'rejection_reason' => $user->rejection_reason,
