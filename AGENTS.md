@@ -100,6 +100,15 @@ Regras:
 - Preserve os arquivos existentes em `docs/`; edite apenas `TASKS.md` e `PROGRESS.md` quando a tarefa exigir.
 - Não faça push remoto, não altere o PATH global e não execute comandos destrutivos sem autorização explícita.
 
+## Versionamento e commits
+
+- Todo commit deve seguir **Conventional Commits**: `tipo(escopo): descrição`.
+- Tipos aceitos: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` e `revert`.
+- Mudanças incompatíveis usam `!` no cabeçalho e/ou `BREAKING CHANGE:` no corpo.
+- O push para `main` dispara `.github/workflows/release.yml`, que valida as mensagens e executa o `semantic-release` para criar a tag `vX.Y.Z` e a GitHub Release.
+- Não atualize versões manualmente em `package.json`; a tag Git é a fonte oficial da versão.
+- Versionamento e implantação são processos separados: a release não conecta à VPS, não executa migrations e não chama o `deploy.sh`. A VPS continua sendo atualizada manualmente.
+
 ## Restrições de ferramentas
 
 - **Laravel Boost** está instalado como dependência de desenvolvimento e configurado via MCP. Não instalar outros MCPs, plugins, skills ou pacotes de UI adicionais sem solicitação explícita.

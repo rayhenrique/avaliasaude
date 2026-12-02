@@ -82,3 +82,13 @@ A tabela `departments` começa vazia. Todos os setores serão cadastrados manual
 - [ ] Executar a primeira instalação na VPS Hostinger (pendente; requer acesso ao servidor).
 - [ ] Configurar SSL, banco e permissões em produção e validar HTTPS/cookies (pendente).
 - [ ] Executar a primeira migration em produção após backup autorizado (pendente).
+
+## Fase 8: Versionamento automático com SemVer, Conventional Commits e GitHub Actions
+- [x] Adicionar `semantic-release`, `@commitlint/cli`, `@commitlint/config-conventional` e `conventional-changelog-conventionalcommits` como dependências de desenvolvimento, sem instalação global.
+- [x] Configurar `.releaserc.json` com branch `main`, tag `v${version}`, breaking → major, `feat` → minor e demais tipos → patch.
+- [x] Configurar `commitlint.config.cjs` com `@commitlint/config-conventional`.
+- [x] Criar `.github/workflows/release.yml` com validação de commits, `contents: write`, token automático e controle de concorrência.
+- [x] Criar `CHANGELOG.md` como índice para as GitHub Releases, sem `@semantic-release/git` e sem publicar no npm.
+- [x] Atualizar `README.md`, `AGENTS.md` e `deploy.md` com o fluxo de versionamento, escrita de commits e atualização da VPS após a release.
+- [x] Validar `npm ci`, `npm ls --depth=0`, `npm run build`, mensagens válidas e inválidas no `commitlint`, regras de versão e notas em português.
+- [ ] Publicar o commit da Fase 8 e confirmar a primeira release automática `v1.0.0` (pendente; requer autorização de push).

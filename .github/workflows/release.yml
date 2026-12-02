@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Validar commits e publicar versão
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout com histórico completo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar mensagens de commit
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${AFTER_SHA:-}" ]; then
+            AFTER_SHA="$(git rev-parse HEAD)"
+          fi
+
+          if [ -z "${BEFORE_SHA:-}" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            mapfile -t COMMITS < <(git rev-list "$AFTER_SHA")
+          elif git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            mapfile -t COMMITS < <(git rev-list "$AFTER_SHA" --not "$BEFORE_SHA")
+          else
+            echo "Commit anterior não encontrado; validando o commit atual."
+            mapfile -t COMMITS < <(git rev-list -1 "$AFTER_SHA")
+          fi
+
+          if [ "${#COMMITS[@]}" -eq 0 ]; then
+            echo "Nenhum commit novo para validar."
+            exit 0
+          fi
+
+          for sha in "${COMMITS[@]}"; do
+            echo "Validando commit $sha"
+            git log -1 --format=%B "$sha" | npx --no-install commitlint --verbose
+          done
+
+      - name: Calcular versão e publicar release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npx --no-install semantic-release

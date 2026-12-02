@@ -1,0 +1,130 @@
+{
+    "branches": [
+        "main"
+    ],
+    "tagFormat": "v${version}",
+    "plugins": [
+        [
+            "@semantic-release/commit-analyzer",
+            {
+                "preset": "conventionalcommits",
+                "releaseRules": [
+                    {
+                        "breaking": true,
+                        "release": "major"
+                    },
+                    {
+                        "type": "feat",
+                        "release": "minor"
+                    },
+                    {
+                        "type": "fix",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "perf",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "refactor",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "docs",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "test",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "build",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "ci",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "chore",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "style",
+                        "release": "patch"
+                    },
+                    {
+                        "type": "revert",
+                        "release": "patch"
+                    }
+                ]
+            }
+        ],
+        [
+            "@semantic-release/release-notes-generator",
+            {
+                "preset": "conventionalcommits",
+                "presetConfig": {
+                    "types": [
+                        {
+                            "type": "feat",
+                            "section": "Novidades",
+                            "hidden": false
+                        },
+                        {
+                            "type": "fix",
+                            "section": "Correções",
+                            "hidden": false
+                        },
+                        {
+                            "type": "perf",
+                            "section": "Melhorias",
+                            "hidden": false
+                        },
+                        {
+                            "type": "refactor",
+                            "section": "Melhorias",
+                            "hidden": false
+                        },
+                        {
+                            "type": "docs",
+                            "section": "Documentação",
+                            "hidden": false
+                        },
+                        {
+                            "type": "test",
+                            "section": "Manutenção",
+                            "hidden": false
+                        },
+                        {
+                            "type": "build",
+                            "section": "Manutenção",
+                            "hidden": false
+                        },
+                        {
+                            "type": "ci",
+                            "section": "Manutenção",
+                            "hidden": false
+                        },
+                        {
+                            "type": "chore",
+                            "section": "Manutenção",
+                            "hidden": false
+                        },
+                        {
+                            "type": "style",
+                            "section": "Manutenção",
+                            "hidden": false
+                        },
+                        {
+                            "type": "revert",
+                            "section": "Correções",
+                            "hidden": false
+                        }
+                    ]
+                }
+            }
+        ],
+        "@semantic-release/github"
+    ]
+}

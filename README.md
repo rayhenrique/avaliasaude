@@ -3,6 +3,7 @@
 Sistema de Avaliação de Desempenho da Secretaria Municipal de Saúde. O projeto usa Laravel, Blade, Tailwind CSS, Alpine.js, Vite e MySQL, com autenticação nativa e foco em uso mobile-first.
 
 - **Repositório:** https://github.com/rayhenrique/avaliasaude
+- **Releases:** https://github.com/rayhenrique/avaliasaude/releases
 - **Implantação:** [deploy.md](deploy.md) — instalação e atualização em VPS Hostinger com CloudPanel.
 
 ## Stack
@@ -98,6 +99,28 @@ CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate
 ```
 
 O deploy na VPS ainda não foi executado. O sistema não está publicado em produção.
+
+## Versionamento
+
+As versões são calculadas automaticamente pelo `semantic-release` a partir das mensagens de commit na branch `main`. O workflow `.github/workflows/release.yml` valida os commits com `commitlint`, cria a tag `vX.Y.Z` e publica a GitHub Release com notas em português.
+
+- Breaking change: versão **major**.
+- `feat`: versão **minor**.
+- `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `perf`, `build`, `style` e `revert`: versão **patch**.
+
+Exemplos de mensagens:
+
+```text
+feat(auth): adiciona recuperação de senha
+fix(login): corrige validação
+docs(deploy): atualiza manual
+chore(deps): atualiza dependências
+feat(auth)!: altera contrato de autenticação
+```
+
+A versão oficial é a última tag Git; o `package.json` não é atualizado a cada release. Consulte o histórico em [Releases](https://github.com/rayhenrique/avaliasaude/releases) ou o índice em [CHANGELOG.md](CHANGELOG.md).
+
+A publicação de uma release **não** faz deploy na VPS. A atualização continua manual, com `./deploy.sh`, conforme [deploy.md](deploy.md).
 
 ## Documentação
 

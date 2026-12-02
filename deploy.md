@@ -549,6 +549,113 @@ O comando é interativo, oculta a senha, exige pelo menos 12 caracteres e recusa
 
 ---
 
+## Versionamento automático
+
+O AvaliaSaúde usa **Semantic Versioning**, **Conventional Commits** e `semantic-release` com GitHub Actions.
+
+### Como funciona
+
+1. Um push para a branch `main` dispara `.github/workflows/release.yml`.
+2. O workflow valida as mensagens de todos os commits novos com `commitlint`.
+3. Se alguma mensagem for inválida, o workflow falha e **nenhuma versão é criada**.
+4. Com as mensagens válidas, o `semantic-release` calcula a próxima versão desde a última tag.
+5. O workflow cria a tag `vX.Y.Z` e a GitHub Release com as notas geradas automaticamente.
+
+Regras de versão:
+
+- Mudança incompatível (`!` ou `BREAKING CHANGE:`): **major**.
+- `feat`: **minor**.
+- `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `perf`, `build`, `style` e `revert`: **patch**.
+
+Enquanto não existir nenhuma tag, a primeira release é `v1.0.0`.
+
+A versão oficial é a tag Git. O `package.json` e o `package-lock.json` não são atualizados a cada release, e nenhum pacote é publicado no npm.
+
+### Como escrever commits
+
+```text
+feat(auth): adiciona recuperação de senha
+fix(login): corrige validação
+docs(deploy): atualiza manual
+refactor(evaluations): reorganiza serviços
+test(employees): adiciona testes
+chore(deps): atualiza dependências
+ci(release): configura versionamento
+```
+
+Mudança incompatível:
+
+```text
+feat(auth)!: altera contrato de autenticação
+```
+
+Nesse caso, inclua também o detalhe no corpo:
+
+```text
+BREAKING CHANGE: o login passa a exigir confirmação em duas etapas.
+```
+
+O `commitlint` valida o cabeçalho, o corpo e o rodapé. Mantenha cada linha com até 100 caracteres. Commits de merge também são verificados; ao integrar branches, use squash ou rebase para preservar mensagens convencionais.
+
+### Como consultar as versões
+
+Pelo GitHub:
+
+- Releases: https://github.com/rayhenrique/avaliasaude/releases
+- Tags: https://github.com/rayhenrique/avaliasaude/tags
+
+Pelo terminal, com GitHub CLI autenticado:
+
+```bash
+gh release list --limit 10
+gh release view <tag>
+```
+
+Ou com Git:
+
+```bash
+git fetch --tags
+git tag --list 'v*' --sort=-v:refname | head -n 5
+```
+
+### Como identificar a versão atual
+
+No servidor ou no ambiente local, depois de `git fetch --tags`:
+
+```bash
+git describe --tags --abbrev=0
+```
+
+A saída é a última tag, por exemplo `v1.2.0`. O commit atual pode estar à frente dessa tag enquanto o workflow ainda não concluiu.
+
+### Como verificar se o GitHub Actions concluiu
+
+No GitHub, abra a aba **Actions** e o workflow **Release**.
+
+Com GitHub CLI:
+
+```bash
+gh run list --workflow=release.yml --limit 5
+gh run watch <run-id>
+```
+
+Só considere a versão publicada quando o run estiver concluído com sucesso e a tag aparecer em **Releases**.
+
+### Como atualizar a VPS após a publicação
+
+O versionamento **não** faz deploy, não conecta à VPS e não executa migrations. Depois que a release estiver publicada:
+
+```bash
+ssh <SITE_USER>@<HOST_DA_VPS>
+cd /home/<SITE_USER>/htdocs/avaliasaude.kltecnologia.com
+git fetch --tags
+git describe --tags --abbrev=0
+./deploy.sh --check
+./deploy.sh
+```
+
+Se a atualização incluir migrations, siga o procedimento da seção E.3, com backup e `CONFIRM_DB_BACKUP=YES`.
+
 ## E. Atualizações futuras
 
 ### E.1 No ambiente local
@@ -558,17 +665,23 @@ C:\wamp64\bin\php\php8.4.15\php.exe artisan test --no-ansi
 npm run build
 git status
 git add <arquivos>
-git commit -m "descrição da alteração"
+git commit -m "tipo(escopo): descrição"
 git push origin main
 ```
+
+Use uma mensagem convencional válida. Após o push, acompanhe o workflow **Release** e confirme a tag e a GitHub Release antes de atualizar a VPS.
 
 Não envie `.env`, dumps, logs ou credenciais. Confira `git status` antes do commit.
 
 ### E.2 Na VPS
 
+Execute somente depois que o workflow **Release** tiver concluído com sucesso e a tag estiver publicada.
+
 ```bash
 ssh <SITE_USER>@<HOST_DA_VPS>
 cd /home/<SITE_USER>/htdocs/avaliasaude.kltecnologia.com
+git fetch --tags
+git describe --tags --abbrev=0
 ./deploy.sh --check
 ./deploy.sh
 ```
@@ -855,8 +968,12 @@ php8.4 artisan migrate --force
 php8.4 artisan optimize
 curl -fsS https://avaliasaude.kltecnologia.com/up
 
-# Atualização
+# Versão publicada (após o workflow Release)
 cd /home/<SITE_USER>/htdocs/avaliasaude.kltecnologia.com
+git fetch --tags
+git describe --tags --abbrev=0
+
+# Atualização
 ./deploy.sh --check
 ./deploy.sh
 CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate   # somente quando houver migrations

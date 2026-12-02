@@ -330,3 +330,37 @@ Observação: `resources/js/landing.js` e `resources/views/welcome.blade.php` re
 - Validar em produção HTTPS, cookies `Secure`, `APP_DEBUG=false`, usuário MySQL dedicado, logs sem dados pessoais e backup/restauração.
 - Criar o primeiro Superadmin na instalação real e cadastrar setores, cargos, funcionários, questionários e conteúdo de ajuda aprovados.
 - O sistema **não** está publicado em produção.
+
+## Fase 8 — Versionamento automático com SemVer, Conventional Commits e GitHub Actions (concluída localmente; release pendente de push)
+
+### Entregas
+
+- **Dependências de desenvolvimento:** `semantic-release@25.0.9`, `@commitlint/cli@21.3.0`, `@commitlint/config-conventional@21.3.0` e `conventional-changelog-conventionalcommits@9.3.1`. O preset foi fixado no major 9 porque o `@semantic-release/release-notes-generator@14.1.1` usa `conventional-changelog-writer@8`; o major 10 do preset exige writer 9 ou superior e quebrava a geração das notas.
+- **`package.json`:** passou a declarar `"name": "avaliasaude"`, manteve `"private": true`, scripts e dependências existentes e recebeu o bloco `repository` apontando para o GitHub. O `package-lock.json` foi sincronizado.
+- **`.releaserc.json`:** branch `main`, `tagFormat` `v${version}`, breaking change → major, `feat` → minor e `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `perf`, `build`, `style` e `revert` → patch. As notas são agrupadas em Novidades, Correções, Melhorias, Documentação e Manutenção. Não há `@semantic-release/git`, não há publicação no npm e a versão não é gravada no `package.json`.
+- **`commitlint.config.cjs`:** estende `@commitlint/config-conventional`; mensagens fora do padrão bloqueiam o workflow antes do `semantic-release`.
+- **`.github/workflows/release.yml`:** dispara apenas em push para `main`, usa `ubuntu-latest`, `fetch-depth: 0`, Node 24, `npm ci`, valida cada commit novo com `commitlint`, executa `semantic-release`, declara somente `contents: write`, usa o `github.token` automático e controla concorrência com o grupo `release-main`. Não usa PAT, segredos da VPS, SSH ou `deploy.sh`.
+- **`CHANGELOG.md`:** criado como índice para as GitHub Releases, com explicação do fluxo, consulta da versão atual e separação entre versionamento e implantação.
+- **Documentação:** `README.md` recebeu link de Releases e a seção de versionamento; `AGENTS.md` recebeu as regras de Conventional Commits e a separação entre release e deploy; `deploy.md` recebeu a seção de versionamento, escrita de commits, consulta de versões, verificação do workflow e atualização da VPS após a publicação. `deploy.sh` permaneceu inalterado.
+
+### Validação
+
+| Comando / verificação | Resultado |
+| --- | --- |
+| `npm ci` | ✅ Lockfile sincronizado e instalação concluída; o servidor Vite local foi encerrado antes porque mantinha o binário do `lightningcss` travado |
+| `npm ls --depth=0` | ✅ Dependências esperadas instaladas, incluindo `semantic-release@25.0.9` e preset `9.3.1` |
+| `npm run build` | ✅ Build Vite concluído com sucesso |
+| `commitlint` com mensagens válidas | ✅ `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `style` e breaking com `!` retornaram exit 0 |
+| `commitlint` com mensagens inválidas | ✅ Mensagens sem tipo, com tipo inexistente ou sem dois-pontos retornaram exit 1 |
+| Histórico publicado | ✅ `1bbbe65`, `fd7b3bb` e `5edad49` passam; o commit raiz `ea9cb86` falha apenas em `body-max-line-length` (linha de 123 caracteres), regra posterior à publicação. O histórico não foi reescrito e pushes normais validam somente os commits novos |
+| Regras do `semantic-release` | ✅ `feat` → minor; `fix`, `docs`, `chore`, `ci`, `refactor`, `perf`, `test`, `build`, `style` e `revert` → patch; breaking com `!` ou `BREAKING CHANGE:` → major; mensagem não convencional → sem release |
+| Notas em português | ✅ Seções Novidades, Correções, Melhorias, Documentação, Manutenção e BREAKING CHANGES geradas corretamente |
+| `npm audit --omit=dev` | ✅ 0 vulnerabilidades nas dependências de produção |
+| `npm audit` (desenvolvimento) | ⚠️ 23 avisos (21 moderados, 2 altos) nas ferramentas de desenvolvimento; não corrigidos para não alterar o comportamento do toolchain nesta fase |
+| `git diff --check` | ✅ Sem erros de whitespace |
+
+### Pendências
+
+- Enviar o commit da Fase 8 para `origin/main` após autorização explícita e confirmar no GitHub Actions a criação da primeira tag `v1.0.0` e da GitHub Release.
+- A publicação da release **não** atualiza a VPS, não executa migrations e não chama o `deploy.sh`. A atualização do servidor continua manual, conforme `deploy.md`.
+- O commit raiz publicado tem uma linha de corpo acima de 100 caracteres. Como ele já está no histórico remoto, não será reescrito; a validação automática cobre os commits novos de cada push.
