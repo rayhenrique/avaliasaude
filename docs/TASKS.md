@@ -91,4 +91,4 @@ A tabela `departments` começa vazia. Todos os setores serão cadastrados manual
 - [x] Criar `CHANGELOG.md` como índice para as GitHub Releases, sem `@semantic-release/git` e sem publicar no npm.
 - [x] Atualizar `README.md`, `AGENTS.md` e `deploy.md` com o fluxo de versionamento, escrita de commits e atualização da VPS após a release.
 - [x] Validar `npm ci`, `npm ls --depth=0`, `npm run build`, mensagens válidas e inválidas no `commitlint`, regras de versão e notas em português.
-- [ ] Publicar o commit da Fase 8 e confirmar a primeira release automática `v1.0.0` (pendente; requer autorização de push).
+- [x] Publicar o commit da Fase 8 e confirmar a primeira release automática `v1.0.0`.

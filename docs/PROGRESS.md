@@ -331,7 +331,7 @@ Observação: `resources/js/landing.js` e `resources/views/welcome.blade.php` re
 - Criar o primeiro Superadmin na instalação real e cadastrar setores, cargos, funcionários, questionários e conteúdo de ajuda aprovados.
 - O sistema **não** está publicado em produção.
 
-## Fase 8 — Versionamento automático com SemVer, Conventional Commits e GitHub Actions (concluída localmente; release pendente de push)
+## Fase 8 — Versionamento automático com SemVer, Conventional Commits e GitHub Actions (concluída e publicada como v1.0.0)
 
 ### Entregas
 
@@ -342,6 +342,14 @@ Observação: `resources/js/landing.js` e `resources/views/welcome.blade.php` re
 - **`.github/workflows/release.yml`:** dispara apenas em push para `main`, usa `ubuntu-latest`, `fetch-depth: 0`, Node 24, `npm ci`, valida cada commit novo com `commitlint`, executa `semantic-release`, declara somente `contents: write`, usa o `github.token` automático e controla concorrência com o grupo `release-main`. Não usa PAT, segredos da VPS, SSH ou `deploy.sh`.
 - **`CHANGELOG.md`:** criado como índice para as GitHub Releases, com explicação do fluxo, consulta da versão atual e separação entre versionamento e implantação.
 - **Documentação:** `README.md` recebeu link de Releases e a seção de versionamento; `AGENTS.md` recebeu as regras de Conventional Commits e a separação entre release e deploy; `deploy.md` recebeu a seção de versionamento, escrita de commits, consulta de versões, verificação do workflow e atualização da VPS após a publicação. `deploy.sh` permaneceu inalterado.
+
+### Publicação
+
+- Commit `0d81007` (`ci(release): configura versionamento automatico`) enviado para `origin/main`.
+- Workflow **Release** (run `46927342849`) concluído com sucesso em 2026-12-02.
+- Tag `v1.0.0` e GitHub Release publicadas em https://github.com/rayhenrique/avaliasaude/releases/tag/v1.0.0.
+- As notas foram geradas em português com as seções Novidades, Documentação e Manutenção.
+- Nenhum deploy, conexão SSH, migration ou alteração na VPS foi executado.
 
 ### Validação
 
@@ -361,6 +369,5 @@ Observação: `resources/js/landing.js` e `resources/views/welcome.blade.php` re
 
 ### Pendências
 
-- Enviar o commit da Fase 8 para `origin/main` após autorização explícita e confirmar no GitHub Actions a criação da primeira tag `v1.0.0` e da GitHub Release.
 - A publicação da release **não** atualiza a VPS, não executa migrations e não chama o `deploy.sh`. A atualização do servidor continua manual, conforme `deploy.md`.
 - O commit raiz publicado tem uma linha de corpo acima de 100 caracteres. Como ele já está no histórico remoto, não será reescrito; a validação automática cobre os commits novos de cada push.
