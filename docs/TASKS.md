@@ -78,7 +78,7 @@ A tabela `departments` começa vazia. Todos os setores serão cadastrados manual
 - [x] Criar `deploy.md` com pré-requisitos, CloudPanel, MySQL, primeira instalação, atualizações, backup, rollback, operação e solução de problemas.
 - [x] Criar `deploy.sh` com `--help`, `--check`, execução padrão e `--migrate` protegido por confirmação de backup.
 - [x] Validar a sintaxe do `deploy.sh` com `bash -n`.
-- [ ] Publicar o commit inicial na branch `main` do GitHub.
+- [x] Publicar o commit inicial na branch `main` do GitHub.
 - [ ] Executar a primeira instalação na VPS Hostinger (pendente; requer acesso ao servidor).
 - [ ] Configurar SSL, banco e permissões em produção e validar HTTPS/cookies (pendente).
 - [ ] Executar a primeira migration em produção após backup autorizado (pendente).

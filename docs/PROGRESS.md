@@ -297,6 +297,7 @@ Atualizado em: **2026-12-02**
 ### Entregas
 
 - **Repositório público criado:** `https://github.com/rayhenrique/avaliasaude`, proprietário `rayhenrique`, visibilidade `PUBLIC`, branch principal `main` e remote `origin` configurado. O repositório foi criado vazio, sem README, licença ou arquivos remotos duplicados.
+- **Commit inicial publicado:** `ea9cb86` (`feat: consolidar AvaliaSaude e preparar implantacao`) enviado para `origin/main` com confirmação explícita da permissão `git push`.
 - **`deploy.md`:** guia em português brasileiro com pré-requisitos, configuração do CloudPanel, MySQL, primeira instalação, atualizações, backup e rollback, operação, solução de problemas e checklist de segurança. O documento usa `<SITE_USER>` e `<HOST_DA_VPS>` como placeholders e não contém senhas.
 - **`deploy.sh`:** script Bash com `--help`, `--check`, execução padrão e `--migrate`. Recusa execução como `root`, detecta o próprio diretório, aceita `PHP_BIN`, `COMPOSER_BIN`, `NODE_BIN`, `NPM_BIN`, `DEPLOY_BRANCH` e `GIT_REMOTE`, atualiza apenas com fast-forward, usa trap para sair da manutenção e exige `CONFIRM_DB_BACKUP=YES` para migrations.
 - **`README.md`:** atualizado com link do repositório, link do `deploy.md`, tecnologias, instalação local e comandos do script. O README não afirma que o sistema está publicado.
@@ -316,12 +317,12 @@ Atualizado em: **2026-12-02**
 | `php artisan test --no-ansi` | ✅ 197 testes, 1.733 asserções, 0 falhas |
 | `php artisan optimize` / `optimize:clear` | ✅ Caches de config, eventos, rotas e views gerados e limpos |
 | `git diff --check` | ✅ Sem erros de whitespace |
+| `git push -u origin main` | ✅ Commit inicial publicado; branch `main` rastreada em `origin/main` |
 | Auditoria de segredos | ✅ Nenhum segredo, dump, chave ou credencial versionável |
 | `npm run build` | Não executado: nenhuma alteração de frontend nesta fase |
 
 ### Pendências
 
-- Confirmar e executar o push do commit inicial para `origin/main`.
 - Executar a primeira instalação na VPS Hostinger, com backup, `.env` de produção, `APP_KEY`, dependências, assets, SSL, permissões e migration autorizada.
 - Validar em produção HTTPS, cookies `Secure`, `APP_DEBUG=false`, usuário MySQL dedicado, logs sem dados pessoais e backup/restauração.
 - Criar o primeiro Superadmin na instalação real e cadastrar setores, cargos, funcionários, questionários e conteúdo de ajuda aprovados.
