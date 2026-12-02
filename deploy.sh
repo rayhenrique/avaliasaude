@@ -25,7 +25,8 @@
 #   GIT_REMOTE=origin              Remote de produção
 #   CONFIRM_DB_BACKUP=YES          Confirmação obrigatória para --migrate
 #   MIGRATION_DB_USERNAME=...      Usuário separado apenas para migrations
-#   MIGRATION_DB_PASSWORD=...      Senha do usuário de migrations
+#   MIGRATION_DB_PASSWORD=...      Senha do usuário de migrations (defina no
+#                                  ambiente, sem deixá-la no histórico do shell)
 #
 # Nenhuma credencial é exibida ou gravada pelo script.
 # =============================================================================
@@ -89,9 +90,11 @@ Variáveis de ambiente:
   GIT_REMOTE=origin
 
 Usuário de migração separado (opcional):
-  MIGRATION_DB_USERNAME=usuario_migracao \
-  MIGRATION_DB_PASSWORD='senha-forte' \
+  export MIGRATION_DB_USERNAME=usuario_migracao
+  read -rsp "Senha do usuário de migração: " MIGRATION_DB_PASSWORD
+  export MIGRATION_DB_PASSWORD
   CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate
+  unset MIGRATION_DB_PASSWORD
 
 Segurança:
   - Nunca execute como root; use o usuário do site no CloudPanel.

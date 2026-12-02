@@ -573,6 +573,15 @@ cd /home/<SITE_USER>/htdocs/avaliasaude.kltecnologia.com
 ./deploy.sh
 ```
 
+Se o `php` do PATH não for 8.4, informe o binário correto:
+
+```bash
+PHP_BIN=/caminho/confirmado/php8.4 ./deploy.sh --check
+PHP_BIN=/caminho/confirmado/php8.4 ./deploy.sh
+```
+
+O mesmo vale para `COMPOSER_BIN`, `NODE_BIN` e `NPM_BIN`. Se o bit executável for perdido em uma cópia manual, use `chmod u+x deploy.sh` (nunca `777`).
+
 O `deploy.sh`:
 
 - recusa execução como `root`;
