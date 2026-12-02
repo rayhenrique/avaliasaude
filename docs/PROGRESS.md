@@ -319,7 +319,10 @@ Atualizado em: **2026-12-02**
 | `git diff --check` | ✅ Sem erros de whitespace |
 | `git push -u origin main` | ✅ Commit inicial publicado; branch `main` rastreada em `origin/main` |
 | Auditoria de segredos | ✅ Nenhum segredo, dump, chave ou credencial versionável |
-| `npm run build` | Não executado: nenhuma alteração de frontend nesta fase |
+| `npm run build` | ✅ Vite 8.4.0, build concluído em 1,91 s |
+| `php artisan test --no-ansi` (repetição) | ✅ 197 testes, 1.733 asserções, 0 falhas após o ajuste de whitespace |
+
+Observação: `resources/js/landing.js` e `resources/views/welcome.blade.php` receberam apenas remoção de espaços em branco no fim de linhas/arquivo para que `git diff --check` passasse. Nenhum comportamento foi alterado; o build e a suíte foram repetidos depois do ajuste.
 
 ### Pendências
 
