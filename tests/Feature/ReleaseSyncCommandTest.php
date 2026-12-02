@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\SystemRelease;
+use App\Models\User;
+use App\Models\UserReleaseRead;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -16,6 +18,8 @@ class ReleaseSyncCommandTest extends TestCase
     use DatabaseTransactions;
 
     private const string RELEASE_URL = 'https://api.github.com/repos/rayhenrique/avaliasaude/releases/tags/v1.2.3';
+
+    private const string CATALOGUE_URL = 'https://api.github.com/repos/rayhenrique/avaliasaude/releases';
 
     protected function setUp(): void
     {
@@ -29,13 +33,14 @@ class ReleaseSyncCommandTest extends TestCase
         Http::fake([self::RELEASE_URL => Http::response($this->payload())]);
 
         $this->artisan('releases:sync', ['version' => 'v1.2.3'])
-            ->expectsOutputToContain('sincronizada com sucesso')
+            ->expectsOutputToContain('Novas ou atualizadas: 1')
             ->assertExitCode(0);
 
         $release = SystemRelease::query()->sole();
 
         $this->assertSame('v1.2.3', $release->version);
         $this->assertSame('Atualização de usuários', $release->title);
+        $this->assertSame($this->payload()['body'], $release->source_notes);
         $this->assertSame('Esta atualização traz 1 novidade, 1 correção e 1 melhoria.', $release->summary);
         $this->assertEquals([
             ['type' => 'new', 'text' => 'Adiciona gestão de usuários'],
@@ -63,7 +68,7 @@ class ReleaseSyncCommandTest extends TestCase
 
         $release = SystemRelease::query()->sole();
 
-        $this->assertSame('Atualização v1.2.3', $release->title);
+        $this->assertSame('v1.2.3', $release->title);
         $this->assertSame(
             'Esta atualização inclui ajustes internos e melhorias de manutenção, sem mudanças visíveis na interface.',
             $release->summary,
@@ -71,23 +76,38 @@ class ReleaseSyncCommandTest extends TestCase
         $this->assertSame([], $release->changes);
     }
 
-    public function test_repeated_sync_does_not_duplicate_or_overwrite_administrative_data(): void
+    public function test_refreshing_official_notes_keeps_the_row_and_read_receipt_and_is_idempotent(): void
     {
-        Http::fake([self::RELEASE_URL => Http::response($this->payload())]);
+        $revised = $this->payload(['name' => 'Título revisto no GitHub', 'body' => "### Correções\n\n* corrige detalhes"]);
+        Http::fake([
+            self::RELEASE_URL => Http::sequence()
+                ->push($this->payload())
+                ->push($revised)
+                ->push($revised),
+        ]);
 
         $this->artisan('releases:sync', ['version' => 'v1.2.3'])->assertExitCode(0);
         $release = SystemRelease::query()->sole();
-        $release->update(['title' => 'Título revisado pelo administrador']);
+        $reader = User::factory()->create();
+        $readAt = now()->subDay()->startOfSecond();
+        UserReleaseRead::query()->create(['user_id' => $reader->id, 'system_release_id' => $release->id, 'read_at' => $readAt]);
 
         $this->artisan('releases:sync', ['version' => 'v1.2.3'])
-            ->expectsOutputToContain('já estava sincronizada')
+            ->expectsOutputToContain('Novas ou atualizadas: 1')->assertExitCode(0);
+
+        $this->artisan('releases:sync', ['version' => 'v1.2.3'])
+            ->expectsOutputToContain('Novas ou atualizadas: 0')
             ->assertExitCode(0);
 
         $this->assertDatabaseCount('system_releases', 1);
-        $this->assertSame('Título revisado pelo administrador', $release->fresh()->title);
+        $this->assertSame($revised['name'], $release->refresh()->title);
+        $this->assertSame($revised['body'], $release->source_notes);
+        $this->assertEquals([['type' => 'fixed', 'text' => 'Corrige detalhes']], $release->changes);
+        $this->assertDatabaseCount('user_release_reads', 1);
+        $this->assertDatabaseHas('user_release_reads', ['user_id' => $reader->id, 'system_release_id' => $release->id, 'read_at' => $readAt]);
     }
 
-    public function test_existing_draft_is_published_without_overwriting_administrative_content(): void
+    public function test_a_local_draft_with_the_same_tag_is_updated_from_the_official_release(): void
     {
         $draft = SystemRelease::factory()->create([
             'version' => 'v1.2.3',
@@ -100,16 +120,15 @@ class ReleaseSyncCommandTest extends TestCase
         Http::fake([self::RELEASE_URL => Http::response($this->payload())]);
 
         $this->artisan('releases:sync', ['version' => 'v1.2.3'])
-            ->expectsOutputToContain('sincronizada com sucesso')
+            ->expectsOutputToContain('Novas ou atualizadas: 1')
             ->assertExitCode(0);
 
         $draft->refresh();
 
         $this->assertDatabaseCount('system_releases', 1);
         $this->assertTrue($draft->is_published);
-        $this->assertSame('Título administrativo', $draft->title);
-        $this->assertSame('Resumo administrativo', $draft->summary);
-        $this->assertEquals([['type' => 'new', 'text' => 'Texto administrativo']], $draft->changes);
+        $this->assertSame($this->payload()['name'], $draft->title);
+        $this->assertSame($this->payload()['body'], $draft->source_notes);
         $this->assertNotNull($draft->published_at);
         $this->assertSame('https://github.com/rayhenrique/avaliasaude/releases/tag/v1.2.3', $draft->github_tag_url);
     }
@@ -141,7 +160,7 @@ class ReleaseSyncCommandTest extends TestCase
         Http::fake([self::RELEASE_URL => Http::response(['message' => 'Not Found'], 404)]);
 
         $this->artisan('releases:sync', ['version' => 'v1.2.3'])
-            ->expectsOutputToContain('não foi encontrada')
+            ->expectsOutputToContain('não foi encontrado')
             ->assertExitCode(1);
 
         $this->assertDatabaseEmpty('system_releases');
@@ -214,6 +233,93 @@ class ReleaseSyncCommandTest extends TestCase
             ->assertExitCode(1);
 
         $this->assertDatabaseEmpty('system_releases');
+    }
+
+    public function test_sync_without_a_tag_imports_every_page_and_preserves_other_historical_records(): void
+    {
+        $legacy = SystemRelease::factory()->create(['version' => 'v1.0.0', 'is_published' => true, 'published_at' => now()->subYears(2)]);
+        Http::fake([
+            self::CATALOGUE_URL.'?per_page=100&page=1' => Http::response([
+                $this->payload(),
+                $this->payload(['tag_name' => 'v3.0.0', 'draft' => true]),
+                $this->payload(['tag_name' => 'v4.0.0', 'prerelease' => true]),
+                $this->payload(['tag_name' => 'preview-tag']),
+            ], 200, ['Link' => '<'.self::CATALOGUE_URL.'?page=2>; rel="next"']),
+            self::CATALOGUE_URL.'?per_page=100&page=2' => Http::response([
+                $this->payload([
+                    'tag_name' => 'v1.1.0', 'published_at' => '2026-11-01T11:00:00Z',
+                    'html_url' => 'https://github.com/rayhenrique/avaliasaude/releases/tag/v1.1.0',
+                ]),
+            ]),
+        ]);
+
+        $this->artisan('releases:sync')->expectsOutputToContain('Novas ou atualizadas: 2')->assertExitCode(0);
+
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn (Request $request): bool => $request->hasHeader('Authorization'));
+        $this->assertSame(['v1.0.0', 'v1.1.0', 'v1.2.3'], SystemRelease::query()->orderBy('version')->pluck('version')->all());
+        $this->assertModelExists($legacy);
+        $this->actingAs(User::factory()->create())->getJson(route('releases.index'))->assertOk()
+            ->assertJsonPath('total', 3)->assertJsonPath('data.0.version', 'v1.2.3')->assertJsonPath('data.2.id', $legacy->id);
+        $this->get(route('dashboard'))->assertOk()->assertSee('data-release-notice="'.$legacy->id.'"', false);
+    }
+
+    public function test_catalogue_limited_to_the_deployed_tag_ignores_later_releases(): void
+    {
+        Http::fake([
+            self::CATALOGUE_URL.'?per_page=100&page=1' => Http::response([
+                $this->payload(['tag_name' => 'v1.10.0', 'html_url' => 'https://github.com/rayhenrique/avaliasaude/releases/tag/v1.10.0']),
+                $this->payload(['tag_name' => 'v1.3.0', 'html_url' => 'https://github.com/rayhenrique/avaliasaude/releases/tag/v1.3.0']),
+                $this->payload(),
+                $this->payload(['tag_name' => 'v1.2.10', 'html_url' => 'https://github.com/rayhenrique/avaliasaude/releases/tag/v1.2.10']),
+            ]),
+        ]);
+
+        $this->artisan('releases:sync', ['--up-to' => 'v1.2.10'])->expectsOutputToContain('Novas ou atualizadas: 2')->assertExitCode(0);
+
+        $this->assertEqualsCanonicalizing(['v1.2.3', 'v1.2.10'], SystemRelease::query()->pluck('version')->all());
+    }
+
+    public function test_invalid_up_to_option_is_rejected_before_any_request(): void
+    {
+        Http::fake();
+
+        $this->artisan('releases:sync', ['--up-to' => '1.2.0'])->expectsOutputToContain('--up-to inválida')->assertExitCode(1);
+        $this->artisan('releases:sync', ['version' => 'v1.2.3', '--up-to' => 'v1.2.3'])->expectsOutputToContain('--up-to inválida')->assertExitCode(1);
+
+        Http::assertNothingSent();
+        $this->assertDatabaseEmpty('system_releases');
+    }
+
+    public function test_rate_limit_on_a_later_page_preserves_the_entire_previous_history(): void
+    {
+        $existing = SystemRelease::factory()->create(['version' => 'v1.2.3', 'title' => 'Título anterior']);
+        Http::fake([
+            self::CATALOGUE_URL.'?per_page=100&page=1' => Http::response([$this->payload()], 200, [
+                'Link' => '<'.self::CATALOGUE_URL.'?page=2>; rel="next"',
+            ]),
+            self::CATALOGUE_URL.'?per_page=100&page=2' => Http::response(['message' => 'Rate limit'], 429),
+        ]);
+
+        $this->artisan('releases:sync')->expectsOutputToContain('limite de requisições')->assertExitCode(1);
+
+        Http::assertSentCount(2);
+        $this->assertDatabaseCount('system_releases', 1);
+        $this->assertSame('Título anterior', $existing->refresh()->title);
+    }
+
+    public function test_original_notes_and_full_title_are_preserved_for_history_details(): void
+    {
+        $title = str_repeat('Título ', 35);
+        $notes = "### Alterações relevantes\n\n* Ajusta o fluxo existente\n\n### Documentação\n\n".str_repeat('á', 40_000);
+        Http::fake([self::RELEASE_URL => Http::response($this->payload(['name' => $title, 'body' => $notes]))]);
+
+        $this->artisan('releases:sync', ['version' => 'v1.2.3'])->assertExitCode(0);
+
+        $release = SystemRelease::query()->sole();
+        $this->assertSame(trim($title), $release->title);
+        $this->assertSame($notes, $release->source_notes);
+        $this->assertEquals([['type' => 'relevant', 'text' => 'Ajusta o fluxo existente']], $release->changes);
     }
 
     /** @param array<string, mixed> $overrides */

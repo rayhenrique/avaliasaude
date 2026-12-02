@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\SystemReleaseFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +21,7 @@ class SystemRelease extends Model
         'version',
         'title',
         'summary',
+        'source_notes',
         'changes',
         'github_tag_url',
         'is_published',
@@ -34,6 +37,14 @@ class SystemRelease extends Model
             'is_published' => 'boolean',
             'published_at' => 'datetime',
         ];
+    }
+
+    /** @param Builder<SystemRelease> $query */
+    #[Scope]
+    protected function unreadBy(Builder $query, User $user): void
+    {
+        $query->where('is_published', true)
+            ->whereDoesntHave('reads', fn ($reads) => $reads->where('user_id', $user->getKey()));
     }
 
     /** @return BelongsTo<User, $this> */

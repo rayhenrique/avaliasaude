@@ -69,7 +69,7 @@ class PhaseFiveInterfaceTest extends TestCase
         $this->actingAs($user)->get($url)->assertRedirectToRoute('approval.status');
     }
 
-    public function test_release_preview_is_public_and_reading_prevents_the_unread_modal_from_reopening(): void
+    public function test_public_release_link_leads_to_github_and_reading_prevents_the_modal_from_reopening(): void
     {
         $release = SystemRelease::factory()->create([
             'title' => 'Mais clareza nos relatórios',
@@ -79,7 +79,8 @@ class PhaseFiveInterfaceTest extends TestCase
         SystemRelease::factory()->create(['title' => 'Rascunho privado']);
 
         $this->get(route('landing'))->assertOk()->assertSee($release->version)
-            ->assertSee('Mais clareza nos relatórios')->assertDontSee('Rascunho privado')
+            ->assertSee('https://github.com/rayhenrique/avaliasaude/releases')->assertDontSee('Rascunho privado')
+            ->assertDontSee('data-release-notice', false)
             ->assertDontSee(route('releases.mark-read', $release));
         $this->assertDatabaseEmpty('user_release_reads');
 

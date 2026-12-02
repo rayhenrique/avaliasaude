@@ -104,10 +104,6 @@ Route::middleware('auth')->group(function (): void {
                 Route::get('/help-articles/{article}', [HelpArticleController::class, 'manageShow'])->name('help-articles.show');
                 Route::post('/help-articles', [HelpArticleController::class, 'store'])->name('help-articles.store');
                 Route::match(['PUT', 'PATCH'], '/help-articles/{article}', [HelpArticleController::class, 'update'])->name('help-articles.update');
-                Route::get('/releases', [SystemReleaseController::class, 'manage'])->name('releases.index');
-                Route::post('/releases', [SystemReleaseController::class, 'store'])->name('releases.store');
-                Route::match(['PUT', 'PATCH'], '/releases/{release}', [SystemReleaseController::class, 'update'])->name('releases.update');
-                Route::post('/releases/{release}/publish', [SystemReleaseController::class, 'publish'])->name('releases.publish');
             });
         });
     });

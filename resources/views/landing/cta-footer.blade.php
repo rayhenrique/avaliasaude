@@ -12,7 +12,7 @@
         <x-ui.logo />
         <p>Secretaria Municipal de Saúde</p>
         @if ($latestRelease)
-            <button type="button" class="ui-btn ui-btn-ghost" @click="$dispatch('release-preview')" x-data>Novidades da versão {{ $latestRelease->version }}</button>
+            <a href="https://github.com/rayhenrique/avaliasaude/releases" class="ui-btn ui-btn-ghost">Novidades da versão {{ $latestRelease->version }}</a>
         @endif
     </div>
 </footer>

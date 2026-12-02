@@ -32,6 +32,9 @@
         @case('relatorios')
             @include('panel.reports')
             @break
+        @case('versoes')
+            @include('panel.versions')
+            @break
         @default
             @include('panel.records')
     @endswitch

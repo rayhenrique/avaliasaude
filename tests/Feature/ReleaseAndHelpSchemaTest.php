@@ -15,8 +15,9 @@ class ReleaseAndHelpSchemaTest extends TestCase
         $this->assertColumns('system_releases', [
             'id' => ['bigint unsigned', false, null, true],
             'version' => ['varchar(30)', false, null, false],
-            'title' => ['varchar(160)', false, null, false],
+            'title' => ['text', false, null, false],
             'summary' => ['text', false, null, false],
+            'source_notes' => ['longtext', true, null, false],
             'changes' => ['json', false, null, false],
             'github_tag_url' => ['varchar(255)', true, null, false],
             'is_published' => ['tinyint(1)', false, '0', false],

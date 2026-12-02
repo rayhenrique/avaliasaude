@@ -19,19 +19,4 @@ class SystemReleasePolicy extends AccessPolicy
     {
         return $this->allows($user, UserRole::Superadmin) || ($release->is_published && $this->viewAny($user));
     }
-
-    public function create(User $user): bool
-    {
-        return $this->allows($user, UserRole::Superadmin);
-    }
-
-    public function update(User $user, SystemRelease $release): bool
-    {
-        return $this->allows($user, UserRole::Superadmin);
-    }
-
-    public function publish(User $user, SystemRelease $release): bool
-    {
-        return $this->allows($user, UserRole::Superadmin);
-    }
 }

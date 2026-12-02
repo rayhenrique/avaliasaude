@@ -16,7 +16,8 @@ class ReleaseNotesFormatter
         'melhorias' => 'improved',
         'desempenho' => 'improved',
         'performance' => 'improved',
-        'breaking changes' => 'improved',
+        'breaking changes' => 'relevant',
+        'alterações relevantes' => 'relevant',
     ];
 
     /** @return array{title: string, summary: string, changes: list<array{type: string, text: string}>} */
@@ -80,11 +81,7 @@ class ReleaseNotesFormatter
     {
         $name = trim((string) $name);
 
-        if ($name === '' || in_array($name, [$version, Str::after($version, 'v')], true)) {
-            $name = 'Atualização '.$version;
-        }
-
-        return Str::limit($name, 160, '');
+        return $name === '' ? 'Atualização '.$version : $name;
     }
 
     /** @param list<array{type: string, text: string}> $changes */
@@ -94,6 +91,7 @@ class ReleaseNotesFormatter
             'new' => ['novidade', 'novidades'],
             'fixed' => ['correção', 'correções'],
             'improved' => ['melhoria', 'melhorias'],
+            'relevant' => ['alteração relevante', 'alterações relevantes'],
         ];
         $counts = array_count_values(array_column($changes, 'type'));
         $parts = [];

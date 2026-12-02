@@ -12,7 +12,6 @@ use App\Models\EvaluationCycle;
 use App\Models\EvaluationTemplate;
 use App\Models\HelpArticle;
 use App\Models\JobTitle;
-use App\Models\SystemRelease;
 use App\Policies\HelpArticlePolicy;
 use App\View\PanelNavigation;
 use Illuminate\Contracts\View\View;
@@ -123,12 +122,6 @@ class PanelPageController extends Controller
             'versoes' => [
                 'list' => route('releases.index'),
                 'item' => route('releases.show', ['release' => '__id__']),
-                'manageList' => route('manage.releases.index'),
-                'manageItem' => route('manage.releases.update', ['release' => '__id__']),
-                'store' => route('manage.releases.store'),
-                'publish' => route('manage.releases.publish', ['release' => '__id__']),
-                'markRead' => route('releases.mark-read', ['release' => '__id__']),
-                'canWrite' => Gate::allows('create', SystemRelease::class),
             ],
         }];
     }

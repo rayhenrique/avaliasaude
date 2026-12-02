@@ -37,21 +37,6 @@
             <p class="mt-1 text-sm text-critical" :id="'error-' + entry.name" x-show="fieldError(entry.name)" x-text="fieldError(entry.name)"></p>
         </div>
     </template>
-    @if ($section === 'versoes')
-        <fieldset class="grid gap-3 rounded-xl border border-line p-3">
-            <legend class="ui-label">O que mudou</legend>
-            <template x-for="(change, index) in changes" :key="index">
-                <div class="grid gap-2 rounded-xl border border-line bg-slate-50 p-3">
-                    <label class="ui-label" :for="'change-type-' + index">Categoria da mudança</label>
-                    <x-ui.select ::id="'change-type-' + index" x-model="change.type"><option value="new">Novidade</option><option value="improved">Melhoria</option><option value="fixed">Correção</option></x-ui.select>
-                    <label class="ui-label" :for="'change-text-' + index">Descrição</label>
-                    <textarea class="ui-input" :id="'change-text-' + index" x-model="change.text" rows="2" required></textarea>
-                    <x-ui.button variant="ghost" class="justify-self-start" @click="changes.splice(index, 1)" ::disabled="changes.length === 1">Remover</x-ui.button>
-                </div>
-            </template>
-            <x-ui.button variant="secondary" class="justify-self-start" @click="changes.push({ type: 'new', text: '' })">Adicionar mudança</x-ui.button>
-        </fieldset>
-    @endif
     @if ($section === 'funcionarios')
         <p class="text-sm" x-show="!busy && (!lookup.departments.length || !lookup.jobs.length)">É necessário ter pelo menos um setor e um cargo cadastrados manualmente.</p>
     @endif

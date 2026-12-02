@@ -111,9 +111,9 @@ class RbacPoliciesTest extends TestCase
             ['create', [Evaluation::class, $employee, $cycle], $evaluate],
             ['view', $publishedRelease, true],
             ['view', $draftRelease, $manageReleases],
-            ['create', SystemRelease::class, $manageReleases],
-            ['update', $draftRelease, $manageReleases],
-            ['publish', $draftRelease, $manageReleases],
+            ['create', SystemRelease::class, false],
+            ['update', $draftRelease, false],
+            ['publish', $draftRelease, false],
             ['create', HelpArticle::class, $manageBase],
             ['update', $article, $manageBase],
         ] as [$ability, $target, $allowed]) {

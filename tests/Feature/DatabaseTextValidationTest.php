@@ -41,7 +41,6 @@ class DatabaseTextValidationTest extends TestCase
             'job description' => ['job', 'description', 'job_titles'],
             'question text' => ['question', 'question_text', 'template_questions'],
             'evaluation notes' => ['evaluation', 'notes', 'evaluations'],
-            'release summary' => ['release', 'summary', 'system_releases'],
         ];
     }
 
@@ -60,9 +59,6 @@ class DatabaseTextValidationTest extends TestCase
         return match ($resource) {
             'job' => [route('job-titles.store'), ['name' => 'Cargo de teste']],
             'question' => [route('templates.questions.store', EvaluationTemplate::factory()->create()), ['sort_order' => 1]],
-            'release' => [route('manage.releases.store'), [
-                'version' => 'v1.0.0', 'title' => 'Release de teste', 'changes' => [['type' => 'new', 'text' => 'Novidade']],
-            ]],
         };
     }
 }

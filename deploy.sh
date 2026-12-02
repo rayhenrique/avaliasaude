@@ -69,8 +69,9 @@ Opções:
   --check      Verifica ambiente, dependências, .env, Git, permissões e
                configurações de produção. Não atualiza código, não executa
                migrations e não altera o banco.
-  --migrate    Executa somente "php artisan migrate --force". Exige
-               CONFIRM_DB_BACKUP=YES e um backup válido já realizado.
+  --migrate    Executa "php artisan migrate --force" e sincroniza o histórico
+               de versões até a tag implantada. Exige CONFIRM_DB_BACKUP=YES e
+               um backup válido já realizado.
   (sem opção)  Atualiza a aplicação com segurança:
                fetch + fast-forward, modo de manutenção, composer install
                --no-dev, check-platform-reqs, npm ci, npm run build,
@@ -330,25 +331,34 @@ ensure_storage_link() {
     fi
 }
 
+has_pending_migrations() {
+    "$PHP_BIN" artisan migrate:status --no-ansi 2>/dev/null | grep -q 'Pending'
+}
+
 warn_pending_migrations() {
-    if "$PHP_BIN" artisan migrate:status --no-ansi 2>/dev/null | grep -q 'Pending'; then
+    if has_pending_migrations; then
         warn "Há migrations pendentes. Faça backup do banco e execute: CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate"
     fi
 }
 
 sync_deployed_release() {
     local tag
-    if ! tag="$(git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null)"; then
-        warn "Nenhuma tag exata encontrada para o commit implantado. As novidades não foram sincronizadas."
+    if ! tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null)"; then
+        warn "Nenhuma tag SemVer alcançável encontrada para o HEAD atual. As versões não foram sincronizadas."
         return 0
     fi
 
-    info "Sincronizando as novidades da versão implantada ($tag)..."
-    if "$PHP_BIN" artisan releases:sync "$tag" --no-interaction; then
-        ok "Novidades da versão $tag sincronizadas."
+    if has_pending_migrations; then
+        warn "Sincronização de versões ($tag) adiada até a aplicação das migrations pendentes (--migrate)."
+        return 0
+    fi
+
+    info "Sincronizando o histórico de versões publicadas no GitHub até $tag..."
+    if "$PHP_BIN" artisan releases:sync --up-to="$tag" --no-interaction; then
+        ok "Histórico de versões e novidades sincronizados até $tag."
     else
-        warn "Não foi possível sincronizar as novidades da versão $tag. O sistema continua disponível."
-        warn "Repita manualmente com: $PHP_BIN artisan releases:sync $tag"
+        warn "Não foi possível sincronizar as versões até $tag. O histórico existente será mantido e o sistema continuará disponível."
+        warn "Repita manualmente com: $PHP_BIN artisan releases:sync --up-to=$tag --no-interaction"
     fi
 }
 
@@ -398,6 +408,7 @@ run_deploy() {
 
     info "Gerando assets de produção com Vite..."
     "$NPM_BIN" run build
+    rm -f -- public/hot
 
     ensure_storage_link
 
@@ -475,6 +486,7 @@ EOF
     fi
 
     ok "Migrations concluídas."
+    sync_deployed_release
 }
 
 if [ "$#" -gt 1 ]; then

@@ -658,39 +658,36 @@ Se a atualização incluir migrations, siga o procedimento da seção E.3, com b
 
 ### Sincronização das novidades após o deploy
 
-A publicação de uma GitHub Release **não** disponibiliza novidades no sistema por si só. O registro em `system_releases` só é criado quando a tag correspondente é efetivamente implantada na VPS.
+A publicação de uma GitHub Release **não** disponibiliza novidades no sistema por si só. Os registros em `system_releases` são sincronizados quando a versão é implantada na VPS (sem cadastro manual no painel).
 
-O `deploy.sh` faz isso automaticamente ao final da atualização:
+O `deploy.sh` faz isso automaticamente:
 
 1. busca as tags com `git fetch --tags`;
 2. atualiza o código com `git pull --ff-only`;
-3. identifica a tag exata do commit implantado com `git describe --tags --exact-match --match 'v[0-9]*' HEAD`;
-4. executa `php artisan releases:sync <tag>`;
-5. mantém o site disponível mesmo se a API do GitHub falhar ou se não houver tag exata.
+3. identifica a última tag estável alcançável pelo `HEAD` implantado com `git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD`;
+4. se houver migrations pendentes, adia a sincronização até a execução de `CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate` (que executa a sincronização automaticamente logo após `artisan migrate --force`);
+5. executa `php artisan releases:sync --up-to=<tag> --no-interaction`;
+6. mantém o site disponível mesmo se a API do GitHub falhar.
 
 O comando `releases:sync`:
 
-- valida a tag no formato `vX.Y.Z`;
-- consulta `https://api.github.com/repos/rayhenrique/avaliasaude/releases/tags/<tag>`;
-- rejeita releases em rascunho, pré-lançamento ou com tag diferente;
-- usa timeout e não envia credenciais, token ou PAT;
-- grava versão, título, resumo, lista de novidades, URL da tag e data de publicação;
-- não duplica versões já existentes;
-- não sobrescreve título, resumo ou lista de um registro administrativo já existente; se o registro existente estiver como rascunho, apenas o publica e preenche os campos técnicos ausentes;
-- não apaga registros históricos.
+- aceita uma tag exata (`releases:sync v1.2.0`), o catálogo limitado à tag implantada (`releases:sync --up-to=v1.2.0`) ou o catálogo completo (`releases:sync`);
+- consulta a API pública `https://api.github.com/repos/rayhenrique/avaliasaude/releases` com paginação e timeout, sem enviar credenciais, token ou PAT;
+- rejeita tags inválidas, rascunhos (`draft`), pré-lançamentos (`prerelease`) e datas inválidas;
+- grava versão, título completo, resumo amigável, lista categorizada (`Novidades`, `Correções`, `Melhorias`, `Alterações relevantes`), notas originais (`source_notes`), URL da tag e data de publicação;
+- é idempotente: atualiza notas oficiais sem duplicar linhas, sem perder os recibos em `user_release_reads` e sem regravar colunas JSON idênticas;
+- preserva registros históricos anteriores em transações atômicas.
 
-Para repetir uma sincronização que falhou:
+Para repetir manualmente uma sincronização após o deploy:
 
 ```bash
 cd /home/<SITE_USER>/htdocs/avaliasaude.kltecnologia.com
 git fetch --tags
-git describe --tags --exact-match --match 'v[0-9]*' HEAD
-"$PHP_BIN" artisan releases:sync v1.2.3
+TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)"
+"$PHP_BIN" artisan releases:sync --up-to="$TAG" --no-interaction
 ```
 
-Se não houver tag exata, o comando não inventa versão e o deploy apenas registra um aviso. Nesse caso, confira se o commit implantado é realmente o commit da release.
-
-Para verificar os registros sincronizados, consulte o módulo **Versões** no painel como Superadmin ou execute:
+Para verificar os registros sincronizados, consulte o módulo **Versões** no painel ou execute:
 
 ```sql
 SELECT version, title, is_published, published_at
@@ -769,7 +766,9 @@ O `deploy.sh` padrão **não** executa migrations. O procedimento é:
 CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate
 ```
 
-O script executa somente `php artisan migrate --force`. Ele não executa seeders, `migrate:fresh`, `db:wipe`, `DROP` ou `TRUNCATE`.
+O script executa `php artisan migrate --force` e, em seguida, sincroniza o histórico de versões até a tag implantada (`releases:sync --up-to=<tag>`). Ele não executa seeders, `migrate:fresh`, `db:wipe`, `DROP` ou `TRUNCATE`.
+
+> **Importante após atualizações com novas tabelas ou colunas (Fases 9 e 10):** enquanto houver migrations pendentes (como `coordinator_department`, `evaluation_questionnaires` ou `source_notes` em `system_releases`), endpoints que dependem da nova estrutura retornarão erro HTTP 500 ("Não foi possível concluir a operação. Tente novamente."). Antes de rodar `--migrate` na transição da Fase 10B, confira se não há questionários ativos com escopo duplicado (`job_title_id` + `department_id`) e encerre eventual ciclo legado aberto.
 
 Se houver um usuário de migração separado, informe a senha sem deixá-la no histórico do shell:
 
@@ -955,7 +954,7 @@ df -h
 
 | Sintoma | Causas prováveis | O que verificar |
 | --- | --- | --- |
-| HTTP 500 | Erro de aplicação, `.env` inválido, `APP_KEY` ausente, permissões, dependências incompletas | `storage/logs/laravel-*.log`, `php artisan about`, `composer check-platform-reqs`, permissões de `storage`/`bootstrap/cache` |
+| HTTP 500 ou “Não foi possível concluir a operação” após deploy | Migrations pendentes no banco de produção, `.env` inválido, permissões ou dependências | `php artisan migrate:status` (se houver `Pending`, faça backup e execute `CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate`), `storage/logs/laravel-*.log`, `php artisan about` |
 | HTTP 403 | Document Root errado, permissões de `public/`, index bloqueado | Document Root no CloudPanel, `namei -l public/index.php`, permissões de `public/` |
 | HTTP 404 | Document Root apontando para a raiz do projeto, cache de rotas antigo, regra de Nginx | Document Root deve terminar em `/public`; `php artisan optimize:clear`; logs do Nginx |
 | “No application encryption key” | `APP_KEY` vazia | `grep -q '^APP_KEY=base64:' .env`; gere somente na primeira instalação com `key:generate --force` |

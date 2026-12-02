@@ -496,3 +496,47 @@ O MySQL local usou MyISAM na primeira execução da migration. A tabela nova foi
 | MySQL 8.4.7 | Migration aplicada em `avaliasaude_test`. Tabelas verificadas sem registros residuais, com a linha técnica de configuração presente |
 
 A configuração institucional precisa ser cadastrada e ativada pela administração antes da abertura do primeiro ciclo. Se o ambiente de destino tiver um ciclo legado aberto, ele precisa ser encerrado antes de ativar os modelos da Fase 10B. A implantação não foi executada.
+
+## Continuidade e consolidação das Fases 9 e 10A (concluída em 02/12/2026)
+
+### Diagnóstico e correção da Gestão de Usuários
+
+- **Causa raiz da falha em produção após `v1.2.0`:** o `deploy.sh` atualizou o código para `v1.2.0` e emitiu o aviso de migrations pendentes sem executá-las automaticamente (`2026_12_02_145833_create_coordinator_department_table` e `2026_12_02_151719_add_institutional_questionnaires`). Sem a tabela `coordinator_department` no banco de produção, `GET /users` (`UserController@index`) falhava com HTTP 500 (`SQLSTATE[42S02]: Table 'coordinator_department' doesn't exist`), exibindo no frontend a mensagem padronizada `"Não foi possível concluir a operação. Tente novamente."`.
+- **Aprimoramentos na listagem e na interface (`UserController`, `panel-users.js`, `panel/users.blade.php`):**
+  - Seleção enxuta de colunas em `UserController@index` (omitindo `password` e `remember_token` da consulta SQL) e carregamento antecipado (`with()`) sem N+1 (máximo de 4 queries por página, independentemente do número de setores vinculados).
+  - Ordenação determinística de `coordinator_departments` no payload JSON: setor principal primeiro, seguido pelos demais setores em ordem alfabética, preservando `department_id` e `department` para perfis legados e não coordenadores.
+  - Exibição de **todos os setores vinculados** diretamente na coluna `Setores` da tabela de usuários (com selo `Principal` quando há mais de um vínculo e indicação `(indisponível)` para setores inativos ou arquivados), preservando a grade responsiva mobile de duas colunas.
+  - Filtragem por qualquer setor vinculado (`where('department_id', ...)` + `orWhereHas('coordinatorDepartments', ...)`), sem `JOIN` na consulta base e sem duplicar usuários na contagem ou na paginação.
+
+### Conclusão da revisão da Fase 9 (Histórico oficial, modal em fila e sincronização)
+
+- **GitHub Releases como fonte oficial única:** removidas as rotas e permissões de cadastro/edição manual de versões (`/manage/releases*`, `SystemReleaseRequest` e métodos `create`/`update`/`publish` em `SystemReleasePolicy`). Na landing pública, o selo de versão aponta diretamente para as GitHub Releases, sem controle individual de leitura.
+- **Migration incremental `2026_12_02_153859_add_source_notes_to_system_releases_table.php`:** amplia `title` para `TEXT` e adiciona `source_notes` (`LONGTEXT` opcional) para armazenar as notas originais completas do GitHub sem truncamento.
+- **Sincronização idempotente e segura (`ReleaseSyncService`, `SyncRelease`, `ReleaseNotesFormatter`):**
+  - Suporta sincronização de catálogo paginado (`php artisan releases:sync`), catálogo limitado à tag implantada (`php artisan releases:sync --up-to=vX.Y.Z`) ou tag individual (`php artisan releases:sync vX.Y.Z`).
+  - Compara o conteúdo lógico da coluna JSON `changes` antes de salvar para evitar regravações falsas causadas pela reordenação de chaves JSON no MySQL, mantendo `changed = 0` em execuções repetidas e preservando `user_release_reads`.
+  - Suporta a categoria `Alterações relevantes` (`relevant`) para breaking changes.
+- **Histórico de versões e modal em fila (`panel/versions.blade.php`, `ReleaseNoticeComposer`, `release-notice.js`):**
+  - Nova view dedicada para o módulo **Versões**, listando versões publicadas com status individual `Lida` / `Não lida`, modal de detalhes com itens categorizados, notas originais expansíveis e link para a release no GitHub.
+  - O modal automático exibe apenas para contas ativas e aprovadas (`hasApprovedAccess()`), sempre da versão não lida mais antiga para a mais recente (`POST /releases/{release}/mark-read?next=1`), com proteção CSRF obrigatória.
+- **Ordem segura no `deploy.sh`:** quando há migrations pendentes, o deploy adia `releases:sync` com aviso explícito e o modo `CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate` executa automaticamente `releases:sync --up-to=<tag>` após concluir `artisan migrate --force`.
+
+### Validação
+
+- PHPUnit completo em `avaliasaude_test` (PHP 8.4.15, `DatabaseTransactions`, sem `migrate:fresh` ou `db:wipe`), Pint, sintaxe PHP (`php -l`), sintaxe Bash (`bash -n deploy.sh`), `composer validate --strict`, `composer audit`, `npm run build`, verificação de rotas e `git diff --check` aprovados.
+- Pendência operacional externa: realizar backup na VPS e executar `CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate` para aplicar as migrations pendentes em produção.
+
+## Correção da migration `2026_12_02_151719_add_institutional_questionnaires` para MySQL 8.4 `ONLY_FULL_GROUP_BY` (02/12/2026)
+
+### Causa e estado de produção
+
+- Na primeira execução de `CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate` na VPS Hostinger:
+  - `2026_12_02_145833_create_coordinator_department_table` foi aplicada com sucesso (destravando a tabela `coordinator_department` da Fase 10A).
+  - `2026_12_02_151719_add_institutional_questionnaires` falhou na primeira instrução de `up()` com `SQLSTATE[42000]: 1055 Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'avaliasaude.evaluation_templates.id'`.
+- **Causa exata:** `DB::table('evaluation_templates')->where('is_active', true)->whereNull('deleted_at')->groupBy('job_title_id', 'department_id')->havingRaw('COUNT(*) > 1')->exists()` sem `selectRaw('1')` gera `SELECT EXISTS(SELECT * FROM evaluation_templates ... GROUP BY job_title_id, department_id HAVING COUNT(*) > 1)`, inválido sob `ONLY_FULL_GROUP_BY` no MySQL 8.4. Como a exceção ocorreu na linha 18, **antes** de qualquer chamada `Schema::table` ou `Schema::create`, nenhuma operação DDL parcial dessa migration foi executada em produção.
+
+### Correção e segurança de reexecução
+
+- **Consulta SQL corrigida (`assertNoActiveScopeDuplicates`):** adicionada projeção explícita `->selectRaw('1')`, gerando `SELECT EXISTS(SELECT 1 FROM evaluation_templates WHERE is_active = 1 AND deleted_at IS NULL GROUP BY job_title_id, department_id HAVING COUNT(*) > 1) AS exists`, totalmente compatível com `ONLY_FULL_GROUP_BY` sem alterar `sql_mode`.
+- **Idempotência de DDL:** `2026_12_02_151719_add_institutional_questionnaires.php` e `2026_12_02_153859_add_source_notes_to_system_releases_table.php` passaram a verificar colunas, nulabilidade, índices únicos, tabelas, chaves estrangeiras e linha técnica (`insertOrIgnore(['id' => 1])`) antes de cada alteração, permitindo reexecução segura mesmo em cenários com alterações parciais legítimas, sem remover estruturas ou dados.
+- **Testes adicionados em `InstitutionalQuestionnaireTest`:** execução direta e repetida de `$migration->up()` sob `ONLY_FULL_GROUP_BY` com questionários ativos nos 4 escopos (geral, setor, cargo e setor+cargo) mais inativos e excluídos logicamente; detecção de duplicidade ativa para cada um dos 4 escopos; e prioridade da combinação exata setor+cargo sobre complementares individuais.

@@ -23,8 +23,5 @@
         @include('landing.roles')
         @include('landing.cta-footer')
     </main>
-    @if ($latestRelease)
-        <x-ui.release-notice :release="$latestRelease" :public="true" />
-    @endif
 </body>
 </html>

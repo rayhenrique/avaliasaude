@@ -1,5 +1,5 @@
 <div x-data="recordModule(@js($config))">
-    @if (in_array($section, ['ajuda', 'versoes'], true) && ($config['canWrite'] ?? false))
+    @if ($section === 'ajuda' && ($config['canWrite'] ?? false))
         <div class="panel-tabs">
             <x-ui.button variant="secondary" @click="tab(false)" ::aria-pressed="!manage">Publicados</x-ui.button>
             <x-ui.button variant="secondary" @click="tab(true)" ::aria-pressed="manage">Gerenciar</x-ui.button>
@@ -40,7 +40,6 @@
             <x-ui.empty :title="match ($section) {
                 'aprovacoes' => 'Nenhum cadastro pendente',
                 'ajuda' => 'Nenhum artigo disponível',
-                'versoes' => 'Nenhuma versão disponível',
                 default => 'Nenhum registro encontrado',
             }" />
         </div>
@@ -79,9 +78,6 @@
                                             <x-ui.button variant="secondary" @click="editQuestions(row)">Perguntas</x-ui.button>
                                             <x-ui.button variant="secondary" @click="createDuplicate(row)" x-show="canWrite">Duplicar</x-ui.button>
                                         @endif
-                                        @if ($section === 'versoes')
-                                            <x-ui.button variant="primary" @click="confirm('publish', row)" x-show="canEdit(row) && !row.is_published">Publicar</x-ui.button>
-                                        @endif
                                         @if ($config['canDelete'] ?? false)
                                             <x-ui.button variant="ghost" class="text-critical" @click="confirm('remove', row)">Excluir</x-ui.button>
                                         @endif
@@ -110,14 +106,6 @@
                     <x-ui.button variant="secondary" @click="detail(adjacent(selected, -1))" ::disabled="!selected || !adjacent(selected, -1)">Artigo anterior</x-ui.button>
                     <x-ui.button variant="secondary" @click="detail(adjacent(selected, 1))" ::disabled="!selected || !adjacent(selected, 1)">Próximo artigo</x-ui.button>
                 </div>
-            @elseif ($section === 'versoes')
-                <p class="mt-4 whitespace-pre-wrap break-words" x-text="selected?.summary ?? ''"></p>
-                <ul class="mt-4 grid gap-2">
-                    <template x-for="(change, index) in selected?.changes ?? []" :key="index">
-                        <li class="flex items-start gap-2"><x-ui.badge tone="good" x-text="changeLabel(change.type)"></x-ui.badge><span class="break-words" x-text="change.text"></span></li>
-                    </template>
-                </ul>
-                <x-ui.button variant="primary" class="mt-5" x-show="!manage && selected?.is_published && !selected?.read" @click="markRelease(selected)" ::disabled="busy">Marcar como lida</x-ui.button>
             @elseif ($section === 'questionarios')
                 <ol class="mt-4 grid gap-2">
                     <template x-for="entry in selected?.questions ?? []" :key="entry.id">

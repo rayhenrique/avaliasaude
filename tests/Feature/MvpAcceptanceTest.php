@@ -72,7 +72,7 @@ class MvpAcceptanceTest extends TestCase
         $this->assertDatabaseHas('evaluations', ['id' => $evaluationId, 'evaluator_id' => $coordinator->id]);
     }
 
-    public function test_the_release_modal_escapes_stored_content_in_public_and_authenticated_views(): void
+    public function test_the_release_modal_escapes_stored_content_and_is_absent_from_the_public_page(): void
     {
         $title = '<em>Título literal</em>';
         $summary = '<strong>Resumo literal</strong>';
@@ -85,12 +85,9 @@ class MvpAcceptanceTest extends TestCase
             'published_at' => now(),
         ]);
 
-        $landing = $this->get(route('landing'))->assertOk();
-        $dashboard = $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertOk();
-
-        foreach ([$landing, $dashboard] as $page) {
-            $page->assertSee([$title, $summary, $change])->assertDontSee([$title, $summary, $change], false);
-        }
+        $this->get(route('landing'))->assertOk()->assertDontSee([$title, $summary, $change])->assertDontSee('data-release-notice', false);
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertOk()
+            ->assertSee([$title, $summary, $change])->assertDontSee([$title, $summary, $change], false);
     }
 
     public function test_the_read_endpoint_requires_csrf_and_only_records_authenticated_reads(): void
@@ -101,13 +98,13 @@ class MvpAcceptanceTest extends TestCase
         });
         $actor = User::factory()->create();
         $release = SystemRelease::factory()->create(['is_published' => true, 'published_at' => now()]);
-        $path = route('releases.mark-read', $release);
+        $path = route('releases.mark-read', ['release' => $release, 'next' => 1]);
 
         $this->actingAs($actor)->withSession(['_token' => str_repeat('t', 40)]);
         $this->postJson($path)->assertStatus(419);
         $this->assertDatabaseMissing('user_release_reads', ['user_id' => $actor->id, 'system_release_id' => $release->id]);
 
-        $this->postJson($path, [], ['X-CSRF-TOKEN' => session()->token()])->assertNoContent();
+        $this->postJson($path, [], ['X-CSRF-TOKEN' => session()->token()])->assertOk()->assertJsonPath('has_unread', false);
         $this->assertDatabaseHas('user_release_reads', ['user_id' => $actor->id, 'system_release_id' => $release->id]);
     }
 }

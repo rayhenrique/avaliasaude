@@ -49,21 +49,14 @@ const schemas = {
             field('sort_order', 'Ordem', 'number'), field('content', 'Conteúdo', 'textarea'), field('is_published', 'Publicado', 'checkbox', false),
         ],
     },
-    versoes: {
-        singular: 'release',
-        columns: [column('version', 'Versão'), column('title', 'Título'), column('published_at', 'Publicada em'), column('is_published', 'Publicação')],
-        fields: [
-            field('version', 'Versão', 'text', true, null, 30), field('title', 'Título', 'text', true, null, 160),
-            field('summary', 'Resumo', 'textarea'), field('github_tag_url', 'URL da tag', 'url', false, null, 255),
-        ],
-    },
+    versoes: {},
 };
 
 const status = {
     draft: ['Rascunho', 'neutral'], open: ['Aberto', 'highlight'], closed: ['Encerrado', 'good'],
 };
 const roleLabels = { all: 'Todos os perfis', coordenador: 'Coordenadores', rh: 'Recursos Humanos', gestao: 'Gestão' };
-const changeLabels = { new: 'Novidade', improved: 'Melhoria', fixed: 'Correção' };
+const changeLabels = { new: 'Novidade', improved: 'Melhoria', fixed: 'Correção', relevant: 'Alteração relevante' };
 
 export function collectionState() {
     return {
@@ -98,12 +91,9 @@ export function recordModule(config) {
         ...collectionState(),
         config, schema: schemas[config.kind], manage: false, filters: { search: '', category: '', target_role: '' },
         lookup: { departments: [], jobs: [], roles: (config.roles ?? []).map((id) => ({ id, name: roleLabels[id] })) },
-        mode: '', selected: null, values: {}, dialogProblem: '', changes: [], action: null, reason: '',
+        mode: '', selected: null, values: {}, dialogProblem: '', action: null, reason: '',
         questions: [], question: null, questionsTemplate: null,
-        get columns() {
-            if (this.config.kind === 'versoes' && !this.manage) return [...this.schema.columns, column('read', 'Leitura')];
-            return this.schema.columns;
-        },
+        get columns() { return this.schema.columns; },
         get canWrite() { return Boolean(config.canWrite && (!config.manageList || this.manage)); },
         get fields() { return this.schema.fields ?? []; },
         get editorFields() {
@@ -138,7 +128,6 @@ export function recordModule(config) {
             if (key === 'status') return status[row[key]]?.[0] ?? '—';
             if (key === 'is_active') return row[key] ? 'Ativo' : 'Inativo';
             if (key === 'is_published') return row[key] ? 'Publicado' : 'Rascunho';
-            if (key === 'read') return row[key] ? 'Lida' : 'Não lida';
             if (key === 'formatted_cpf') return row[key] ?? (maskCpf(row.cpf) || '—');
             return row[key] ?? '—';
         },
@@ -150,7 +139,7 @@ export function recordModule(config) {
         },
         badge(row, key) {
             if (key === 'status') return status[row[key]]?.[1] ?? 'neutral';
-            if (key === 'is_active' || key === 'is_published' || key === 'read') return row[key] ? 'highlight' : 'neutral';
+            if (key === 'is_active' || key === 'is_published') return row[key] ? 'highlight' : 'neutral';
             return '';
         },
         canEdit(row) { return this.canWrite && (!config.coordinator || config.kind !== 'funcionarios' || row.is_active); },
@@ -171,7 +160,7 @@ export function recordModule(config) {
             try {
                 const current = await api(endpoint(path, key));
                 if (this.mode === 'detail' && this.selected?.id === row.id) {
-                    this.selected = config.kind === 'versoes' && !this.manage ? { ...current, read: row.read } : current;
+                    this.selected = current;
                 }
             } catch (error) {
                 if (this.mode === 'detail' && this.selected?.id === row.id) this.dialogProblem = error.message;
@@ -191,7 +180,6 @@ export function recordModule(config) {
                 if (entry.type === 'checkbox') value = value ?? (config.kind !== 'questionarios');
                 return [entry.name, value ?? { target_role: 'all', sort_order: 1 }[entry.name] ?? ''];
             }));
-            this.changes = row?.changes?.map((change) => ({ ...change })) ?? [{ type: 'new', text: '' }];
             this.showDialog('edit', row);
             await this.loadOptions(this.fields);
             if (config.kind === 'funcionarios' && config.coordinator && !row && this.mode === 'edit'
@@ -220,7 +208,6 @@ export function recordModule(config) {
                     ['select', 'number'].includes(entry.type) && entry.lookup !== 'roles' ? (value === '' ? null : Number(value)) :
                         value === '' && !entry.required ? null : value;
             }
-            if (config.kind === 'versoes') body.changes = this.changes;
             const row = this.selected;
             const path = row ? endpoint(config.manageItem ?? config.item, row.id) : config.store;
             this.busy = true;
@@ -247,7 +234,6 @@ export function recordModule(config) {
                 deactivate: ['Inativar funcionário', 'O funcionário deixará de estar disponível para novas avaliações.', config.item, 'PATCH', 'Funcionário inativado.'],
                 open: ['Abrir ciclo', 'O ciclo ficará disponível para avaliações.', config.open, 'POST', 'Ciclo aberto.'],
                 close: ['Encerrar ciclo', 'O ciclo deixará de aceitar novas avaliações.', config.close, 'POST', 'Ciclo encerrado.'],
-                publish: ['Publicar versão', 'As novidades ficarão disponíveis aos usuários.', config.publish, 'POST', 'Versão publicada.'],
             };
             const [title, text, path, method, success] = actions[kind];
             this.action = { kind, title, text, path: endpoint(path, row.id), method, success };
@@ -271,17 +257,6 @@ export function recordModule(config) {
             } finally {
                 this.busy = false;
             }
-        },
-        async markRelease(row) {
-            if (this.busy || !row.is_published) return;
-            this.busy = true;
-            try {
-                await api(endpoint(config.markRead, row.id), 'POST');
-                row.read = true;
-                this.message = 'Leitura registrada.';
-                await this.load(this.pagination.current_page);
-            } catch (error) { this.dialogProblem = error.message; }
-            finally { this.busy = false; }
         },
         async createDuplicate(row) {
             this.values = { job_title_id: '', department_id: '', is_active: false };

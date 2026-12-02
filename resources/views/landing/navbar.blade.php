@@ -3,7 +3,7 @@
         <div class="flex min-w-0 items-center gap-2">
             <x-ui.logo class="landing-brand" />
             @if ($latestRelease)
-                <button type="button" class="landing-version" @click="$dispatch('release-preview')" aria-label="Novidades da versão {{ $latestRelease->version }}">{{ $latestRelease->version }}</button>
+                <a href="https://github.com/rayhenrique/avaliasaude/releases" class="landing-version" aria-label="Novidades da versão {{ $latestRelease->version }}">{{ $latestRelease->version }}</a>
             @endif
         </div>
         <nav class="landing-desktop-nav" aria-label="Navegação principal">

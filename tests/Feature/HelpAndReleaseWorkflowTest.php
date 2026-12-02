@@ -63,30 +63,31 @@ class HelpAndReleaseWorkflowTest extends TestCase
         $this->patchJson(route('manage.help-articles.update', $management), ['title' => 'Tentativa'])->assertForbidden();
     }
 
-    public function test_superadmin_validates_creates_edits_and_publishes_releases_preserving_the_publication_date(): void
+    public function test_versions_history_uses_published_versions_and_has_no_manual_registration_even_for_the_superadmin(): void
     {
-        $this->freezeSecond();
         $admin = User::factory()->create(['role' => UserRole::Superadmin]);
         $this->actingAs($admin);
-        $fields = [
-            'version' => 'v1.2.3',
-            'title' => 'Atualização do sistema',
-            'summary' => 'Agora você pode consultar as novidades.',
-            'changes' => [['type' => 'improved', 'text' => 'Melhorias na consulta.']],
-        ];
-        $this->postJson(route('manage.releases.store'), [...$fields, 'changes' => [['type' => 'wrong', 'text' => 'Inválido']]])
-            ->assertUnprocessable()->assertJsonValidationErrors('changes.0.type');
-        $id = $this->postJson(route('manage.releases.store'), $fields)->assertCreated()
-            ->assertJsonPath('is_published', false)->assertJsonPath('created_by', $admin->id)->json('id');
-        $this->postJson(route('manage.releases.store'), $fields)->assertUnprocessable()->assertJsonValidationErrors('version');
-        $this->patchJson(route('manage.releases.update', $id), ['title' => 'Título revisto'])
-            ->assertOk()->assertJsonPath('title', 'Título revisto');
+        $latest = SystemRelease::factory()->create([
+            'is_published' => true, 'published_at' => now(), 'source_notes' => 'Notas oficiais de teste',
+            'github_tag_url' => 'https://github.com/rayhenrique/avaliasaude/releases/tag/v1.2.3',
+        ]);
+        $old = SystemRelease::factory()->create(['is_published' => true, 'published_at' => now()->subDay()]);
+        $draft = SystemRelease::factory()->create(['is_published' => false]);
 
-        $publishedAt = $this->postJson(route('manage.releases.publish', $id))->assertOk()
-            ->assertJsonPath('is_published', true)->json('published_at');
-        $this->assertNotNull($publishedAt);
-        $this->travel(1)->days();
-        $this->postJson(route('manage.releases.publish', $id))->assertOk()->assertJsonPath('published_at', $publishedAt);
+        $this->get(route('panel.module', ['section' => 'versoes']))->assertOk()
+            ->assertSee('Mais recente')->assertSee('Abrir release no GitHub')
+            ->assertDontSee('Cadastrar')->assertDontSee('Gerenciar');
+        $this->getJson(route('releases.index'))->assertOk()->assertJsonPath('total', 2)
+            ->assertJsonPath('data.0.id', $latest->id)->assertJsonPath('data.1.id', $old->id)
+            ->assertJsonMissingPath('data.0.source_notes');
+        $this->getJson(route('releases.show', $latest))->assertOk()
+            ->assertJsonPath('source_notes', $latest->source_notes)->assertJsonPath('github_tag_url', $latest->github_tag_url)
+            ->assertJsonPath('read', false);
+        $this->getJson('/manage/releases')->assertNotFound();
+        $this->postJson('/manage/releases')->assertNotFound();
+        $this->patchJson('/manage/releases/'.$draft->id, ['is_published' => true])->assertNotFound();
+        $this->postJson('/manage/releases/'.$draft->id.'/publish')->assertNotFound();
+        $this->assertFalse($draft->refresh()->is_published);
     }
 
     public function test_published_releases_can_be_marked_once_per_user_without_replacing_the_first_read_time(): void
@@ -97,7 +98,7 @@ class HelpAndReleaseWorkflowTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->getJson(route('releases.index'))->assertOk()->assertJsonPath('total', 1)
             ->assertJsonPath('data.0.id', $release->id)->assertJsonPath('data.0.read', false);
-        $this->postJson(route('manage.releases.publish', $unpublished))->assertForbidden();
+        $this->getJson(route('releases.show', $unpublished))->assertForbidden();
         $this->postJson(route('releases.mark-read', $unpublished))->assertNotFound();
         $this->postJson(route('releases.mark-read', $release), ['user_id' => -1])->assertNoContent();
         $first = UserReleaseRead::query()->sole();

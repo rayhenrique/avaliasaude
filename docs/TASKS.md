@@ -103,30 +103,31 @@ A tabela `departments` começa vazia. Todos os setores serão cadastrados manual
 - [x] Validar permissões, endpoints, interface responsiva, suíte completa e regressões da Fase 9.
 
 ## Fase 9: Sincronização automática de versões e modal de novidades
-- [x] Criar o comando `releases:sync {version}` para consultar a API pública do GitHub e sincronizar a release da tag exata.
-- [x] Validar a tag `vX.Y.Z`, rejeitar releases draft/prerelease e tratar 404, erro HTTP, timeout e JSON inválido sem apagar registros.
-- [x] Converter as notas do semantic-release em título, resumo e itens amigáveis (Novidades, Correções e Melhorias), ignorando documentação, testes, CI e manutenção.
-- [x] Persistir de forma idempotente em `system_releases`, sem duplicar versões e sem sobrescrever conteúdo administrativo existente.
-- [x] Integrar o `deploy.sh` para buscar tags, identificar a tag exata do HEAD e executar a sincronização após a preparação do Laravel, sem derrubar o site em caso de falha.
-- [x] Ajustar o modal existente para apresentar a versão não lida mais antiga primeiro, uma por vez, com leitura individual por usuário em `user_release_reads`.
-- [x] Cobrir sincronização, erros, idempotência e modal com testes, preservando a suíte anterior.
+- [x] Criar o comando `releases:sync {version?}` (com suporte a `--up-to`) para consultar a API pública do GitHub e sincronizar o catálogo estável ou uma tag exata.
+- [x] Validar a tag `vX.Y.Z`, rejeitar releases draft/prerelease e tratar 404, 429, erro HTTP, timeout e JSON inválido sem apagar registros.
+- [x] Converter as notas do semantic-release em título completo, resumo, notas originais (`source_notes`) e itens amigáveis (Novidades, Correções, Melhorias e Alterações relevantes), ignorando documentação, testes, CI e manutenção.
+- [x] Persistir de forma idempotente em `system_releases`, sem duplicar versões, preservando recibos de leitura e eliminando o cadastro manual de versões.
+- [x] Integrar o `deploy.sh` para buscar tags, adiar a sincronização quando houver migrations pendentes e executá-la com `--up-to=<tag>` após a preparação do Laravel e após `--migrate`, sem derrubar o site em caso de falha.
+- [x] Ajustar o modal existente e o histórico interno (`panel/versions.blade.php`) para apresentar a versão não lida mais antiga primeiro, uma por vez, com leitura individual por usuário em `user_release_reads` e proteção CSRF.
+- [x] Cobrir sincronização, catálogo paginado, `--up-to`, erros, idempotência, CSRF e modal com testes, preservando a suíte anterior.
 - [x] Validar suíte completa, Pint, sintaxe, rotas, Composer, build e integridade dos bancos.
-- [ ] Executar a sincronização real na VPS após o próximo deploy autorizado.
+- [ ] Aplicar as migrations pendentes e sincronizar o catálogo completo na VPS no próximo deploy autorizado.
 
 ## Fase 10A — Coordenadores com múltiplos setores
 
 - [x] Criar `coordinator_department` com chaves estrangeiras, unicidade e preenchimento dos vínculos legados.
 - [x] Preservar o setor principal em `users.department_id` e criar o vínculo inicial no cadastro público pendente.
-- [x] Permitir ao Superadmin consultar, adicionar e remover vínculos e trocar o setor principal no módulo Usuários.
+- [x] Permitir ao Superadmin consultar, adicionar e remover vínculos, exibir todos os setores vinculados na listagem e trocar o setor principal no módulo Usuários.
 - [x] Aplicar os vínculos ativos em setores, funcionários, avaliações, histórico, dashboard, relatórios e CSV.
 - [x] Bloquear transferências de funcionários por coordenadores e revogar acesso na remoção de vínculos.
-- [x] Validar a migration, o fluxo de gestão, o isolamento, a interface e a regressão da Fase 9.
+- [x] Validar a migration, a listagem com múltiplos setores sem duplicação ou N+1, o fluxo de gestão, o isolamento, a interface e a regressão da Fase 9.
 
 ## Fase 10B — Questionário institucional e complementares
 
-- [x] Adicionar escopos de questionários com unicidade por escopo ativo e exigir padrão com pergunta ativa para abrir ciclos.
+- [x] Adicionar escopos de questionários com unicidade por escopo ativo (migration compatível com MySQL 8.4 `ONLY_FULL_GROUP_BY` e reexecução idempotente) e exigir padrão com pergunta ativa para abrir ciclos.
 - [x] Resolver o padrão e os complementares pelo setor e cargo do funcionário, com prioridade para a combinação exata.
 - [x] Exigir as respostas atribuídas e manter uma avaliação por funcionário e ciclo com média e classificação oficiais do padrão.
 - [x] Arquivar snapshots e resultados por parte, preservar as avaliações legadas e proteger modelos ativos durante ciclos abertos.
 - [x] Adaptar as telas de questionários, avaliação e detalhes do histórico.
-- [x] Validar migration, suíte, permissões, concorrência, dashboard, relatórios, CSV e interface.
+- [x] Validar migration com `ONLY_FULL_GROUP_BY`, suíte, permissões, concorrência, dashboard, relatórios, CSV e interface.
+- [ ] Reexecutar `CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate` na VPS após publicar a correção da migration da Fase 10B.

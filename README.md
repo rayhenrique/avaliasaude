@@ -98,7 +98,7 @@ O script de atualização da VPS é o [deploy.sh](deploy.sh):
 CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate
 ```
 
-O deploy na VPS ainda não foi executado. O sistema não está publicado em produção.
+A publicação no servidor está ativa em `https://avaliasaude.kltecnologia.com`. Atualizações de código e banco são sempre executadas manualmente na VPS conforme [deploy.md](deploy.md).
 
 ## Versionamento
 
@@ -122,7 +122,7 @@ A versão oficial é a última tag Git; o `package.json` não é atualizado a ca
 
 A publicação de uma release **não** faz deploy na VPS. A atualização continua manual, com `./deploy.sh`, conforme [deploy.md](deploy.md).
 
-Depois da atualização, o `deploy.sh` identifica a tag exata do commit implantado e executa `php artisan releases:sync <tag>`. Somente versões efetivamente implantadas são registradas como novidades no painel; a publicação no GitHub sozinha não cria o registro. Cada usuário confirma a leitura uma única vez por versão, e a sincronização pode ser repetida manualmente se a API do GitHub estiver indisponível.
+Depois da atualização (e após `CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate` quando houver migrations pendentes), o `deploy.sh` identifica a última tag SemVer alcançável pelo `HEAD` implantado e executa `php artisan releases:sync --up-to=<tag>`. O comando sincroniza de forma idempotente o histórico estável do GitHub Releases até a versão implantada, preserva os recibos individuais de leitura em `user_release_reads` e pode ser repetido manualmente se a API do GitHub estiver indisponível.
 
 ## Documentação
 
