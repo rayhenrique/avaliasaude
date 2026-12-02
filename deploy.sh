@@ -12,6 +12,7 @@
 #   - recusa execução como root;
 #   - trabalha no diretório em que ele próprio está, não no diretório atual;
 #   - atualiza o código apenas com fast-forward;
+#   - sincroniza as novidades da tag exata implantada;
 #   - preserva .env, storage, uploads e arquivos persistentes;
 #   - nunca executa migrate:fresh, db:wipe, DROP, TRUNCATE, composer update,
 #     npm update, git reset --hard, git clean, chmod 777 ou sudo.
@@ -73,8 +74,9 @@ Opções:
   (sem opção)  Atualiza a aplicação com segurança:
                fetch + fast-forward, modo de manutenção, composer install
                --no-dev, check-platform-reqs, npm ci, npm run build,
-               storage:link quando necessário, caches de produção e saída
-               do modo de manutenção.
+               storage:link quando necessário, caches de produção,
+               sincronização das novidades da tag implantada e saída do
+               modo de manutenção.
 
 Exemplos:
   ./deploy.sh --check
@@ -334,6 +336,22 @@ warn_pending_migrations() {
     fi
 }
 
+sync_deployed_release() {
+    local tag
+    if ! tag="$(git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null)"; then
+        warn "Nenhuma tag exata encontrada para o commit implantado. As novidades não foram sincronizadas."
+        return 0
+    fi
+
+    info "Sincronizando as novidades da versão implantada ($tag)..."
+    if "$PHP_BIN" artisan releases:sync "$tag" --no-interaction; then
+        ok "Novidades da versão $tag sincronizadas."
+    else
+        warn "Não foi possível sincronizar as novidades da versão $tag. O sistema continua disponível."
+        warn "Repita manualmente com: $PHP_BIN artisan releases:sync $tag"
+    fi
+}
+
 run_deploy() {
     info "Diretório da aplicação: $SCRIPT_DIR"
 
@@ -350,8 +368,8 @@ run_deploy() {
     previous_commit="$(git rev-parse --short HEAD)"
     previous_subject="$(git log -1 --pretty=%s)"
 
-    info "Buscando atualizações em $GIT_REMOTE/$DEPLOY_BRANCH..."
-    git fetch "$GIT_REMOTE"
+    info "Buscando atualizações e tags em $GIT_REMOTE/$DEPLOY_BRANCH..."
+    git fetch --tags "$GIT_REMOTE"
 
     local remote_ref="$GIT_REMOTE/$DEPLOY_BRANCH"
     git rev-parse --verify "$remote_ref" >/dev/null 2>&1 || fail "Referência remota '$remote_ref' não encontrada."
@@ -388,6 +406,8 @@ run_deploy() {
 
     info "Reconstruindo caches de produção..."
     "$PHP_BIN" artisan optimize
+
+    sync_deployed_release
 
     disable_maintenance
 

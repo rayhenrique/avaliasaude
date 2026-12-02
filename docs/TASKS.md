@@ -92,3 +92,14 @@ A tabela `departments` começa vazia. Todos os setores serão cadastrados manual
 - [x] Atualizar `README.md`, `AGENTS.md` e `deploy.md` com o fluxo de versionamento, escrita de commits e atualização da VPS após a release.
 - [x] Validar `npm ci`, `npm ls --depth=0`, `npm run build`, mensagens válidas e inválidas no `commitlint`, regras de versão e notas em português.
 - [x] Publicar o commit da Fase 8 e confirmar a primeira release automática `v1.0.0`.
+
+## Fase 9: Sincronização automática de versões e modal de novidades
+- [x] Criar o comando `releases:sync {version}` para consultar a API pública do GitHub e sincronizar a release da tag exata.
+- [x] Validar a tag `vX.Y.Z`, rejeitar releases draft/prerelease e tratar 404, erro HTTP, timeout e JSON inválido sem apagar registros.
+- [x] Converter as notas do semantic-release em título, resumo e itens amigáveis (Novidades, Correções e Melhorias), ignorando documentação, testes, CI e manutenção.
+- [x] Persistir de forma idempotente em `system_releases`, sem duplicar versões e sem sobrescrever conteúdo administrativo existente.
+- [x] Integrar o `deploy.sh` para buscar tags, identificar a tag exata do HEAD e executar a sincronização após a preparação do Laravel, sem derrubar o site em caso de falha.
+- [x] Ajustar o modal existente para apresentar a versão não lida mais antiga primeiro, uma por vez, com leitura individual por usuário em `user_release_reads`.
+- [x] Cobrir sincronização, erros, idempotência e modal com testes, preservando a suíte anterior.
+- [x] Validar suíte completa, Pint, sintaxe, rotas, Composer, build e integridade dos bancos.
+- [ ] Executar a sincronização real na VPS após o próximo deploy autorizado.

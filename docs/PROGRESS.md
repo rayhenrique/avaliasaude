@@ -371,3 +371,43 @@ Observação: `resources/js/landing.js` e `resources/views/welcome.blade.php` re
 
 - A publicação da release **não** atualiza a VPS, não executa migrations e não chama o `deploy.sh`. A atualização do servidor continua manual, conforme `deploy.md`.
 - O commit raiz publicado tem uma linha de corpo acima de 100 caracteres. Como ele já está no histórico remoto, não será reescrito; a validação automática cobre os commits novos de cada push.
+
+## Fase 9 - Sincronização automática de versões e modal de novidades (concluída)
+
+### Entregas
+
+- **Comando `php artisan releases:sync {version}`:** valida a tag exata no formato `vX.Y.Z`, consulta a API pública `https://api.github.com/repos/rayhenrique/avaliasaude/releases/tags/<tag>` com timeout de 10 segundos e timeout de conexão de 5 segundos. Não usa PAT, token, GitHub Secrets ou credenciais. Rejeita release inexistente (404), erro HTTP, timeout, JSON inválido, tag divergente, rascunho e pré-lançamento.
+- **Conversão das notas:** `ReleaseNotesFormatter` lê as seções geradas pelo `semantic-release`, converte `Novidades`, `Correções` e `Melhorias` em `new`, `fixed` e `improved`, remove links de commit, hashes, escopos convencionais e marcações Markdown e ignora `Documentação`, `Manutenção`, testes, CI e infraestrutura. O título usa o nome da release ou `Atualização vX.Y.Z`; o resumo informa a contagem de novidades/correções/melhorias ou uma mensagem de manutenção quando não há mudança visível.
+- **Persistência idempotente:** `ReleaseSyncService` grava em `system_releases` com `is_published = true`, `published_at`, `github_tag_url` e `created_by = null`. Uma versão já existente não é duplicada nem tem título, resumo ou itens sobrescritos; se estiver como rascunho, apenas é publicada e recebe os campos técnicos ausentes. O histórico nunca é apagado.
+- **Integração com o deploy:** `deploy.sh` passou a executar `git fetch --tags`, identifica a tag exata do HEAD com `git describe --tags --exact-match --match 'v[0-9]*' HEAD` e chama `releases:sync` após `artisan optimize`. Se não houver tag exata ou a API falhar, o deploy apenas registra aviso e mantém o site disponível; a sincronização pode ser repetida manualmente.
+- **Modal existente:** `ReleaseNoticeComposer` passou a escolher a versão publicada não lida mais antiga primeiro. A leitura continua individual em `user_release_reads`, registrada somente no botão **Entendi**; fechar o modal não marca a versão como lida. A sincronização não é executada em logins ou carregamentos de página.
+- **Sem migration e sem dependências novas:** a estrutura `system_releases` e `user_release_reads` foi reaproveitada. Nenhum pacote, MCP, plugin ou subagente foi adicionado.
+
+### Arquivos criados e alterados
+
+- Criados: `app/Services/ReleaseNotesFormatter.php`, `app/Services/ReleaseSyncService.php`, `app/Console/Commands/SyncRelease.php`, `tests/Feature/ReleaseSyncCommandTest.php`, `tests/Feature/ReleaseNoticeTest.php`.
+- Alterados: `app/View/Composers/ReleaseNoticeComposer.php`, `deploy.sh`, `deploy.md`, `README.md`, `AGENTS.md`, `docs/TASKS.md`, `docs/PROGRESS.md`.
+
+### Validação
+
+| Comando / verificação | Resultado |
+| --- | --- |
+| `php artisan test --no-ansi` | OK — 217 testes, 1.836 asserções, 0 falhas |
+| Testes específicos da Fase 9 | OK — 20 testes, 103 asserções |
+| `vendor/bin/pint --dirty --format agent` | OK — sem pendências de estilo |
+| Sintaxe PHP (`php -l`) | OK — 0 falhas nos arquivos criados/alterados |
+| `php artisan list` | OK — comando `releases:sync` registrado |
+| `php artisan route:list --except-vendor` | OK — rotas de releases e painel preservadas |
+| `composer validate --strict` | OK — `composer.json` válido |
+| `composer audit` | OK — nenhuma vulnerabilidade conhecida |
+| `npm run build` | OK — Vite 8.4.0, build concluído |
+| `bash -n deploy.sh` | OK — sintaxe do script válida |
+| `git diff --check` | OK — sem erros de whitespace |
+| Banco `avaliasaude_test` antes/depois | 0 registros em todas as tabelas verificadas; a suíte usa transações e não deixou dados |
+| Banco `avaliasaude` | Não foi alterado; permanece sem tabelas migradas no ambiente local |
+
+### Pendências
+
+- Executar a sincronização real na VPS somente após o próximo deploy autorizado. Enquanto isso, o sistema continua dependendo do comando manual `php artisan releases:sync <tag>`.
+- A sincronização usa a API pública do GitHub; se houver limite de requisições ou indisponibilidade, repetir o comando depois. O site não é derrubado por essa falha.
+- Releases cadastradas manualmente e publicadas pelo Superadmin continuam visíveis, pois a publicação manual é uma ação administrativa explícita. O fluxo automático não cria novidades apenas com a publicação no GitHub.

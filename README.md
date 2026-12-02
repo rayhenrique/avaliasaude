@@ -122,6 +122,8 @@ A versão oficial é a última tag Git; o `package.json` não é atualizado a ca
 
 A publicação de uma release **não** faz deploy na VPS. A atualização continua manual, com `./deploy.sh`, conforme [deploy.md](deploy.md).
 
+Depois da atualização, o `deploy.sh` identifica a tag exata do commit implantado e executa `php artisan releases:sync <tag>`. Somente versões efetivamente implantadas são registradas como novidades no painel; a publicação no GitHub sozinha não cria o registro. Cada usuário confirma a leitura uma única vez por versão, e a sincronização pode ser repetida manualmente se a API do GitHub estiver indisponível.
+
 ## Documentação
 
 - `docs/PRD.md` — requisitos de produto.

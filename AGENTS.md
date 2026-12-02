@@ -106,6 +106,7 @@ Regras:
 - Tipos aceitos: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` e `revert`.
 - Mudanças incompatíveis usam `!` no cabeçalho e/ou `BREAKING CHANGE:` no corpo.
 - O push para `main` dispara `.github/workflows/release.yml`, que valida as mensagens e executa o `semantic-release` para criar a tag `vX.Y.Z` e a GitHub Release.
+- A sincronização das novidades (`php artisan releases:sync <tag>`) ocorre no deploy, usando a tag exata do commit implantado. Não consulte a API do GitHub em logins ou carregamentos de página; a leitura do modal é individual em `user_release_reads`.
 - Não atualize versões manualmente em `package.json`; a tag Git é a fonte oficial da versão.
 - Versionamento e implantação são processos separados: a release não conecta à VPS, não executa migrations e não chama o `deploy.sh`. A VPS continua sendo atualizada manualmente.
 

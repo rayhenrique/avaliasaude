@@ -656,6 +656,52 @@ git describe --tags --abbrev=0
 
 Se a atualização incluir migrations, siga o procedimento da seção E.3, com backup e `CONFIRM_DB_BACKUP=YES`.
 
+### Sincronização das novidades após o deploy
+
+A publicação de uma GitHub Release **não** disponibiliza novidades no sistema por si só. O registro em `system_releases` só é criado quando a tag correspondente é efetivamente implantada na VPS.
+
+O `deploy.sh` faz isso automaticamente ao final da atualização:
+
+1. busca as tags com `git fetch --tags`;
+2. atualiza o código com `git pull --ff-only`;
+3. identifica a tag exata do commit implantado com `git describe --tags --exact-match --match 'v[0-9]*' HEAD`;
+4. executa `php artisan releases:sync <tag>`;
+5. mantém o site disponível mesmo se a API do GitHub falhar ou se não houver tag exata.
+
+O comando `releases:sync`:
+
+- valida a tag no formato `vX.Y.Z`;
+- consulta `https://api.github.com/repos/rayhenrique/avaliasaude/releases/tags/<tag>`;
+- rejeita releases em rascunho, pré-lançamento ou com tag diferente;
+- usa timeout e não envia credenciais, token ou PAT;
+- grava versão, título, resumo, lista de novidades, URL da tag e data de publicação;
+- não duplica versões já existentes;
+- não sobrescreve título, resumo ou lista de um registro administrativo já existente; se o registro existente estiver como rascunho, apenas o publica e preenche os campos técnicos ausentes;
+- não apaga registros históricos.
+
+Para repetir uma sincronização que falhou:
+
+```bash
+cd /home/<SITE_USER>/htdocs/avaliasaude.kltecnologia.com
+git fetch --tags
+git describe --tags --exact-match --match 'v[0-9]*' HEAD
+"$PHP_BIN" artisan releases:sync v1.2.3
+```
+
+Se não houver tag exata, o comando não inventa versão e o deploy apenas registra um aviso. Nesse caso, confira se o commit implantado é realmente o commit da release.
+
+Para verificar os registros sincronizados, consulte o módulo **Versões** no painel como Superadmin ou execute:
+
+```sql
+SELECT version, title, is_published, published_at
+FROM system_releases
+ORDER BY published_at, id;
+```
+
+Cada usuário recebe cada versão uma única vez. O modal aparece no primeiro acesso autenticado após a atualização, inclusive para quem já tinha sessão aberta, e registra a leitura em `user_release_reads` somente ao clicar em **Entendi**. Fechar o modal sem confirmar mantém a versão pendente. Quando há várias versões não lidas, a mais antiga é apresentada primeiro, uma por vez. A landing page e a tela de login não recebem o controle individual de leitura.
+
+O sistema não consulta o GitHub em cada login ou carregamento de página. A sincronização ocorre somente no deploy ou quando o comando é executado manualmente.
+
 ## E. Atualizações futuras
 
 ### E.1 No ambiente local
@@ -704,6 +750,7 @@ O `deploy.sh`:
 - executa `composer install --no-dev`, `composer check-platform-reqs`, `npm ci` e `npm run build`;
 - cria `storage:link` apenas se necessário;
 - limpa e reconstrói caches de produção;
+- sincroniza as novidades da tag exata implantada e continua mesmo se a API do GitHub falhar;
 - sai da manutenção mesmo em caso de falha;
 - preserva `.env`, `storage`, uploads e arquivos persistentes;
 - exibe o commit anterior e o novo.

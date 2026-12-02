@@ -23,7 +23,9 @@ class ReleaseNoticeComposer
             $latest = (clone $published)->first(['id', 'version', 'title', 'summary', 'changes', 'published_at']);
 
             if ($panel && $latest !== null && ($user = request()->user()) !== null) {
-                $unread = $published->whereDoesntHave('reads', fn ($query) => $query->where('user_id', $user->getKey()))
+                $unread = SystemRelease::query()->where('is_published', true)
+                    ->whereDoesntHave('reads', fn ($query) => $query->where('user_id', $user->getKey()))
+                    ->orderBy('published_at')->orderBy('id')
                     ->first(['id', 'version', 'title', 'summary', 'changes', 'published_at']);
             }
         }
