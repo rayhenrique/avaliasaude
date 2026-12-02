@@ -8,6 +8,7 @@
             <h1>{{ $title }}</h1>
             <p>{{ match ($section) {
                 'aprovacoes' => 'Analise os cadastros pendentes de coordenadores.',
+                'usuarios' => 'Gerencie contas, perfis, setores e permissões de acesso ao painel.',
                 'setores' => 'Consulte os setores da Secretaria Municipal de Saúde.',
                 'cargos' => 'Consulte os cargos usados nos cadastros e questionários.',
                 'funcionarios' => 'Consulte a equipe por nome ou CPF e acesse o histórico avaliativo.',
@@ -22,6 +23,9 @@
     </div>
     <noscript><p class="ui-alert ui-alert-error">Ative o JavaScript para consultar e usar este módulo.</p></noscript>
     @switch($section)
+        @case('usuarios')
+            @include('panel.users')
+            @break
         @case('avaliacoes')
             @include('panel.evaluations')
             @break

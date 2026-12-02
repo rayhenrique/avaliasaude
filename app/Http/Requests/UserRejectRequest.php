@@ -7,14 +7,14 @@ namespace App\Http\Requests;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
-class RejectCoordinatorRequest extends FormRequest
+class UserRejectRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        /** @var User $coordinator */
-        $coordinator = $this->route('coordinator');
+        /** @var User $user */
+        $user = $this->route('user') ?? $this->route('coordinator');
 
-        return $this->user()->can('reject', $coordinator);
+        return $this->user()->can('reject', $user);
     }
 
     /** @return array<string, list<string>> */

@@ -15,11 +15,10 @@ class CoordinatorApprovalWorkflowTest extends TestCase
 {
     use DatabaseTransactions;
 
-    #[DataProvider('approvers')]
-    public function test_allowed_roles_list_and_decide_only_pending_coordinators(UserRole $role): void
+    public function test_superadmin_lists_and_decides_only_pending_coordinators(): void
     {
         $this->freezeSecond();
-        $staff = User::factory()->create(['role' => $role]);
+        $staff = User::factory()->create(['role' => UserRole::Superadmin]);
         $pending = ['role' => UserRole::Coordenador, 'approval_status' => ApprovalStatus::Pending];
         $approved = User::factory()->create($pending);
         $rejected = User::factory()->create($pending);
@@ -52,13 +51,8 @@ class CoordinatorApprovalWorkflowTest extends TestCase
         $this->assertSame(ApprovalStatus::Pending, $candidate->refresh()->approval_status);
     }
 
-    public static function approvers(): array
-    {
-        return [[UserRole::Superadmin], [UserRole::Rh]];
-    }
-
     public static function deniedRoles(): array
     {
-        return [[UserRole::Secretario], [UserRole::Subsecretario], [UserRole::Coordenador]];
+        return [[UserRole::Rh], [UserRole::Secretario], [UserRole::Subsecretario], [UserRole::Coordenador]];
     }
 }

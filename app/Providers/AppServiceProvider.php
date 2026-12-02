@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Models\User;
-use App\Policies\UserApprovalPolicy;
+use App\Policies\UserPolicy;
 use App\View\Composers\ReleaseNoticeComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -24,7 +24,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Gate::policy(User::class, UserApprovalPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
         View::composer(['landing', 'layouts.app'], ReleaseNoticeComposer::class);
 
         RateLimiter::for('login', function (Request $request): array {

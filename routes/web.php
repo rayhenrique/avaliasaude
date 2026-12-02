@@ -18,8 +18,10 @@ use App\Http\Controllers\PanelPageController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SystemReleaseController;
 use App\Http\Controllers\TemplateQuestionController;
+use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsApproved;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'landing')->name('landing');
@@ -39,17 +41,31 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
+    Route::can('viewAny', User::class)->group(function (): void {
+        Route::get('/painel/usuarios', PanelPageController::class)->defaults('section', 'usuarios');
+
+        Route::get('/coordinator-approvals', [CoordinatorApprovalController::class, 'index'])->name('coordinator-approvals.index');
+        Route::post('/coordinator-approvals/{coordinator}/approve', [CoordinatorApprovalController::class, 'approve'])->name('coordinator-approvals.approve');
+        Route::post('/coordinator-approvals/{coordinator}/reject', [CoordinatorApprovalController::class, 'reject'])->name('coordinator-approvals.reject');
+
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::get('/users/{user}', [UserController::class, 'show'])->name('users.show');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::match(['PUT', 'PATCH'], '/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::post('/users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+        Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::post('/users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
+        Route::post('/users/{user}/reject', [UserController::class, 'reject'])->name('users.reject');
+        Route::post('/users/{user}/password', [UserController::class, 'resetPassword'])->name('users.password');
+    });
+
     Route::middleware(EnsureUserIsActive::class)->group(function (): void {
         Route::get('/status-cadastro', ApprovalStatusController::class)->name('approval.status');
         Route::middleware(EnsureUserIsApproved::class)->group(function (): void {
             Route::get('/dashboard', DashboardController::class)->name('dashboard');
             Route::get('/painel/{section}', PanelPageController::class)
-                ->whereIn('section', ['aprovacoes', 'setores', 'cargos', 'funcionarios', 'questionarios', 'ciclos', 'avaliacoes', 'relatorios', 'ajuda', 'versoes'])
+                ->whereIn('section', ['aprovacoes', 'usuarios', 'setores', 'cargos', 'funcionarios', 'questionarios', 'ciclos', 'avaliacoes', 'relatorios', 'ajuda', 'versoes'])
                 ->name('panel.module');
-
-            Route::get('/coordinator-approvals', [CoordinatorApprovalController::class, 'index'])->name('coordinator-approvals.index');
-            Route::post('/coordinator-approvals/{coordinator}/approve', [CoordinatorApprovalController::class, 'approve'])->name('coordinator-approvals.approve');
-            Route::post('/coordinator-approvals/{coordinator}/reject', [CoordinatorApprovalController::class, 'reject'])->name('coordinator-approvals.reject');
 
             Route::apiResource('departments', DepartmentController::class);
             Route::apiResource('job-titles', JobTitleController::class);

@@ -82,6 +82,14 @@ class PanelPageController extends Controller
         }
 
         return [...$defaults, ...match ($section) {
+            'usuarios' => [
+                'list' => route('users.index'),
+                'item' => route('users.show', ['user' => '__id__']),
+                'actorId' => $user->getKey(),
+                'actions' => collect(['activate', 'deactivate', 'approve', 'reject', 'password'])
+                    ->mapWithKeys(fn (string $action): array => [$action => route('users.'.$action, ['user' => '__id__'])])
+                    ->all(),
+            ],
             'aprovacoes' => [
                 'list' => route('coordinator-approvals.index'),
                 'approve' => route('coordinator-approvals.approve', ['coordinator' => '__id__']),

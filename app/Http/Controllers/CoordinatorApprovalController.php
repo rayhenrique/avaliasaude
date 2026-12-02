@@ -6,11 +6,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\UserRole;
-use App\Http\Requests\RejectCoordinatorRequest;
+use App\Http\Requests\UserRejectRequest;
 use App\Models\User;
+use App\Services\UserManagementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class CoordinatorApprovalController extends Controller
@@ -25,31 +25,20 @@ class CoordinatorApprovalController extends Controller
             ->orderBy('id')->paginate(15, ['id', 'name', 'email', 'department_id', 'approval_status', 'created_at']));
     }
 
-    public function approve(Request $request, User $coordinator): JsonResponse
+    public function approve(Request $request, User $coordinator, UserManagementService $service): JsonResponse
     {
-        return $this->decide($request->user(), $coordinator, ApprovalStatus::Approved, null);
+        Gate::authorize('approve', $coordinator);
+
+        return $this->decision($service->approve($request->user(), $coordinator));
     }
 
-    public function reject(RejectCoordinatorRequest $request, User $coordinator): JsonResponse
+    public function reject(UserRejectRequest $request, User $coordinator, UserManagementService $service): JsonResponse
     {
-        return $this->decide($request->user(), $coordinator, ApprovalStatus::Rejected, $request->validated('rejection_reason'));
+        return $this->decision($service->reject($request->user(), $coordinator, $request->validated('rejection_reason')));
     }
 
-    private function decide(User $actor, User $coordinator, ApprovalStatus $status, ?string $reason): JsonResponse
+    private function decision(User $candidate): JsonResponse
     {
-        $candidate = DB::transaction(function () use ($actor, $coordinator, $status, $reason): User {
-            $candidate = User::query()->lockForUpdate()->findOrFail($coordinator->getKey());
-            Gate::forUser($actor)->authorize($status === ApprovalStatus::Approved ? 'approve' : 'reject', $candidate);
-
-            $candidate->approved_by = $actor->getKey();
-            $candidate->approved_at = now();
-            $candidate->approval_status = $status;
-            $candidate->rejection_reason = $reason;
-            $candidate->save();
-
-            return $candidate;
-        }, 3);
-
         return response()->json($candidate->only(['id', 'approval_status', 'approved_by', 'approved_at', 'rejection_reason']));
     }
 }

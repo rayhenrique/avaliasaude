@@ -372,6 +372,28 @@ Observação: `resources/js/landing.js` e `resources/views/welcome.blade.php` re
 - A publicação da release **não** atualiza a VPS, não executa migrations e não chama o `deploy.sh`. A atualização do servidor continua manual, conforme `deploy.md`.
 - O commit raiz publicado tem uma linha de corpo acima de 100 caracteres. Como ele já está no histórico remoto, não será reescrito; a validação automática cobre os commits novos de cada push.
 
+### Retomada da Fase 8 — Gestão administrativa de usuários (concluída em 02/12/2026)
+
+- A retomada partiu da `main`, com a sincronização de releases no commit local `071a734`. A gestão já tinha esboços de rotas, controller JSON, policy, Form Requests e serviço. A fila de aprovações já existia no painel, e a nova tela de Usuários ainda estava pendente.
+- O Superadmin pode abrir **Usuários** no painel, pesquisar por nome ou e-mail, combinar filtros de perfil, setor, situação da conta e aprovação, consultar páginas com 15 registros, ver detalhes, cadastrar, editar, ativar, inativar e redefinir senhas. O cadastro de coordenador começa pendente. Alterar o setor de um coordenador mantém a situação da aprovação.
+- `/painel/usuarios` e `/users` exigem Superadmin ativo e aprovado. Os outros quatro perfis recebem HTTP 403. As rotas existentes em `/coordinator-approvals` também exigem Superadmin e compartilham o serviço que registra a decisão. A regra anterior que autorizava o RH foi substituída nesta entrega.
+- As alterações que podem reduzir o número de Superadmins ativos usam transações com bloqueios de linha. Cada operação de escrita revalida o administrador com o registro bloqueado. A inativação e a redefinição de senha revogam o token de acesso persistente e as sessões armazenadas no banco. Contas, avaliações, respostas e vínculos históricos são preservados.
+- **Backend** — `UserController.php`, `UserManagementService.php`, `UserPolicy.php` (renomeada de `UserApprovalPolicy.php`), `UserFilterRequest.php`, `UserRequest.php`, `UserPasswordRequest.php` e `UserRejectRequest.php`. A request de rejeição anterior foi incorporada à nova. Rotas, controller de aprovações e provider atualizados.
+- **Interface** — `PanelPageController.php`, `PanelNavigation.php`, `resources/js/app.js`, `resources/js/panel-users.js`, `panel/users.blade.php`, `panel/user-password-fields.blade.php`, `panel/module.blade.php`, `auth/pending.blade.php` e `landing/steps.blade.php`.
+- **Testes** — `UserManagementTest.php` e `UserManagementConcurrencyTest.php`, com 17 casos e 180 asserções. Foram ajustadas as expectativas de permissão em `CoordinatorApprovalWorkflowTest.php`, `MvpAcceptanceTest.php`, `PhaseFiveInterfaceTest.php` e `RbacPoliciesTest.php`. O teste de concorrência verifica a disputa por bloqueios em duas conexões MySQL e a recusa da operação de um administrador cujo acesso acabou de ser revogado.
+
+| Verificação | Resultado |
+| --- | --- |
+| Suíte completa com PHP 8.4.15 e PHPUnit 12.5.45 | 234 testes, 2.008 asserções, zero falhas |
+| Regressão específica da Fase 9 | 20 testes, 103 asserções, zero falhas |
+| Pint em modo de verificação, sintaxe PHP, listagem de rotas e `git diff --check` | Aprovados |
+| `composer validate --strict` e `composer audit` | Aprovados, sem avisos de vulnerabilidade |
+| `npm run build` | Aprovado com Vite 8.4.0 |
+| Chrome em 1366 × 900 e 375 × 844 | Navegação, cadastro, edição, busca, aprovação, status e senha verificados no fluxo da aplicação, sem rolagem horizontal ou erros de console na validação final |
+| Banco `avaliasaude_test` no MySQL 8.4.7 | Testes e validação visual isolados. Usuários, setores, avaliações, respostas, sessões, versões e leituras sem registros após a limpeza das contas fictícias |
+
+A entrega usou o schema existente. O versionamento automático, a sincronização de releases, o modal individual de novidades e os arquivos de deploy foram preservados. A publicação e a sincronização na VPS dependem do próximo deploy autorizado.
+
 ## Fase 9 - Sincronização automática de versões e modal de novidades (concluída)
 
 ### Entregas

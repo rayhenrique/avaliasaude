@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\UserRole;
 use App\Models\Department;
 use App\Models\JobTitle;
 use App\Models\SystemRelease;
@@ -22,6 +23,7 @@ class MvpAcceptanceTest extends TestCase
         $department = Department::factory()->create();
         $job = JobTitle::factory()->create();
         $hr = User::factory()->create();
+        $admin = User::factory()->create(['role' => UserRole::Superadmin]);
         $credentials = ['email' => 'mvp-coordinator@example.test', 'password' => 'Password-for-testing'];
 
         $this->post(route('register.store'), [
@@ -34,8 +36,9 @@ class MvpAcceptanceTest extends TestCase
         $this->get(route('panel.module', ['section' => 'avaliacoes']))->assertRedirectToRoute('approval.status');
         $this->post(route('logout'))->assertRedirectToRoute('login');
 
-        $this->actingAs($hr)->postJson(route('coordinator-approvals.approve', $coordinator))
+        $this->actingAs($admin)->postJson(route('coordinator-approvals.approve', $coordinator))
             ->assertOk()->assertJsonPath('approval_status', ApprovalStatus::Approved->value);
+        $this->actingAs($hr);
         $templateId = $this->postJson(route('templates.store'), [
             'title' => 'Questionário geral de teste', 'job_title_id' => $job->id,
         ])->assertCreated()->json('id');

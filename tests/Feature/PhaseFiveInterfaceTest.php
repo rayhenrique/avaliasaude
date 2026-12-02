@@ -149,8 +149,8 @@ class PhaseFiveInterfaceTest extends TestCase
     public static function navigationCases(): array
     {
         return [
-            'superadmin' => [UserRole::Superadmin, ['aprovacoes', 'questionarios', 'versoes'], []],
-            'rh' => [UserRole::Rh, ['aprovacoes', 'setores', 'avaliacoes', 'ajuda'], []],
+            'superadmin' => [UserRole::Superadmin, ['aprovacoes', 'usuarios', 'questionarios', 'versoes'], []],
+            'rh' => [UserRole::Rh, ['setores', 'avaliacoes', 'ajuda'], ['aprovacoes', 'usuarios']],
             'secretário' => [UserRole::Secretario, ['questionarios', 'ciclos', 'relatorios'], ['aprovacoes', 'avaliacoes']],
             'subsecretário' => [UserRole::Subsecretario, ['setores', 'cargos', 'funcionarios'], ['aprovacoes', 'avaliacoes']],
             'coordenador' => [UserRole::Coordenador, ['setores', 'funcionarios', 'avaliacoes', 'relatorios'], ['aprovacoes', 'questionarios']],

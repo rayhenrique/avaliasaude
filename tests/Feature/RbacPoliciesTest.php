@@ -25,7 +25,7 @@ use App\Policies\EvaluationTemplatePolicy;
 use App\Policies\HelpArticlePolicy;
 use App\Policies\JobTitlePolicy;
 use App\Policies\SystemReleasePolicy;
-use App\Policies\UserApprovalPolicy;
+use App\Policies\UserPolicy;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -38,7 +38,7 @@ class RbacPoliciesTest extends TestCase
     public function test_all_nine_policies_are_resolved_by_the_gate(): void
     {
         foreach ([
-            User::class => UserApprovalPolicy::class,
+            User::class => UserPolicy::class,
             Department::class => DepartmentPolicy::class,
             JobTitle::class => JobTitlePolicy::class,
             Employee::class => EmployeePolicy::class,
@@ -80,9 +80,9 @@ class RbacPoliciesTest extends TestCase
         $article = HelpArticle::factory()->make();
 
         foreach ([
-            ['viewAny', User::class, $manageBase],
-            ['approve', $pending, $manageBase],
-            ['reject', $pending, $manageBase],
+            ['viewAny', User::class, $role === UserRole::Superadmin],
+            ['approve', $pending, $role === UserRole::Superadmin],
+            ['reject', $pending, $role === UserRole::Superadmin],
             ['viewAny', Department::class, $manageTemplatesAndCycles],
             ['view', $department, true],
             ['create', Department::class, $manageBase],

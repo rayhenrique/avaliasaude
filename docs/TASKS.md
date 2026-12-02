@@ -93,6 +93,15 @@ A tabela `departments` começa vazia. Todos os setores serão cadastrados manual
 - [x] Validar `npm ci`, `npm ls --depth=0`, `npm run build`, mensagens válidas e inválidas no `commitlint`, regras de versão e notas em português.
 - [x] Publicar o commit da Fase 8 e confirmar a primeira release automática `v1.0.0`.
 
+### Fase 8 — Gestão administrativa de usuários
+
+- [x] Integrar Usuários ao painel do Superadmin, com listagem, busca, filtros, paginação e detalhes.
+- [x] Implementar cadastro, edição de perfil e setor, ativação, inativação e redefinição de senha.
+- [x] Restringir a aprovação e rejeição de coordenadores ao Superadmin nas rotas novas e nas já existentes.
+- [x] Impedir auto-inativação, auto-rebaixamento e perda do último Superadmin ativo, inclusive sob concorrência.
+- [x] Preservar avaliações, respostas e vínculos históricos nas operações sobre usuários.
+- [x] Validar permissões, endpoints, interface responsiva, suíte completa e regressões da Fase 9.
+
 ## Fase 9: Sincronização automática de versões e modal de novidades
 - [x] Criar o comando `releases:sync {version}` para consultar a API pública do GitHub e sincronizar a release da tag exata.
 - [x] Validar a tag `vX.Y.Z`, rejeitar releases draft/prerelease e tratar 404, erro HTTP, timeout e JSON inválido sem apagar registros.

@@ -3,7 +3,7 @@
         <h2>Do cadastro à avaliação em menos de 3 minutos.</h2>
         <ol class="steps-grid" data-reveal-group>
             @foreach ([
-                ['shield', 'Solicite seu acesso', 'Faça o cadastro escolhendo seu setor e aguarde a aprovação do RH.'],
+                ['shield', 'Solicite seu acesso', 'Faça o cadastro escolhendo seu setor e aguarde a aprovação da administração.'],
                 ['users', 'Cadastre sua equipe pelo CPF', 'Informe o CPF, o nome e o cargo de cada funcionário do seu setor.'],
                 ['phone', 'Avalie de 0 a 10 no celular', 'O sistema carrega as perguntas do cargo e calcula a média automaticamente.'],
             ] as [$icon, $title, $body])

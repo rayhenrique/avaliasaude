@@ -27,6 +27,7 @@ class PanelNavigation
         $open = new EvaluationCycle(['status' => CycleStatus::Open]);
 
         return array_filter([
+            'usuarios' => $gate->allows('viewAny', User::class) ? ['Usuários', 'users', 'Administração'] : null,
             'aprovacoes' => $gate->allows('viewAny', User::class) ? ['Aprovações', 'shield', 'Administração'] : null,
             'setores' => $gate->allows('viewAny', [Department::class, $department]) ? ['Setores', 'building', 'Cadastros'] : null,
             'cargos' => $gate->allows('viewAny', JobTitle::class) ? ['Cargos', 'briefcase', 'Cadastros'] : null,
