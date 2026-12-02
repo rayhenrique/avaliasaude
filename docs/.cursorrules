@@ -1,0 +1,32 @@
+# .cursorrules — Sistema de Avaliação de Desempenho (Laravel + MySQL)
+
+## Stack Obrigatória
+- PHP 8.2+ com tipagem estrita (`declare(strict_types=1);` em novas classes PHP).
+- Laravel (versão estável atual) + MySQL 8.0+.
+- Frontend: Blade + Tailwind CSS + Alpine.js (sem SPA/React/Vue).
+- Estilo visual: Clean SaaS moderno (inspirado em Filament, Tailwind UI e Linear), alta legibilidade e foco em produtividade.
+
+## Convenções de Código e Arquitetura
+- Seguir rigorosamente **PSR-12**.
+- Utilizar convenções padrão do Laravel (`php artisan make:model`, `make:migration`, `make:request`, `make:policy`, `make:controller`).
+- **Controllers magros:** Nunca colocar lógica de negócio pesada em rotas, controllers ou views Blade. Delegar cálculos, resolução de templates, duplicação e transações para classes em `app/Services/`.
+- **Validação obrigatória via `FormRequest`** em todas as rotas de criação/edição.
+- **Autorização obrigatória via `Policy`** (`$this->authorize()` ou middleware `can:`). Nunca confiar apenas em ocultar botões no Blade.
+- **Eloquent & Segurança:** Usar `$fillable` explícito em todos os Models, definir `casts()` com PHP Backed Enums, evitar queries SQL raw interpoladas e prevenir N+1 com `with()`.
+
+## Regras de Domínio Inegociáveis
+1. **CPF:** Sempre normalizar para 11 dígitos numéricos antes de validar unicidade e salvar no banco; sempre validar dígitos verificadores via `ValidCpf`.
+2. **Faixas de Classificação (sem lacunas):**
+   - `average_score < 6.00` -> `critical` (Alerta Grave / Vermelho)
+   - `average_score >= 6.00 && average_score < 8.00` -> `warning` (Atenção / Amarelo)
+   - `average_score >= 8.00 && average_score <= 9.00` -> `good` (Bom Desempenho)
+   - `average_score > 9.00` -> `highlight` (Destaque)
+3. **Isolamento de Coordenador:** Um usuário com `role = coordenador` só pode acessar, cadastrar e avaliar funcionários cujo `department_id` seja igual ao seu próprio `department_id`, e somente após `approval_status = approved`.
+4. **Resolução de Questionário:** Sempre usar `TemplateResolverService` (tenta `job_title_id + department_id`, fallback para `job_title_id + department_id IS NULL`).
+5. **Imutabilidade Histórica:** Ao salvar uma avaliação, gravar `department_id`, `job_title_id` em `evaluations` e `question_text_snapshot` em `evaluation_answers`.
+6. **Changelog / Versões:** O texto exibido no modal de novidades (`system_releases`) deve ser sempre escrito em linguagem simples e acessível para usuários não técnicos.
+
+## Fluxo de Trabalho com `TASKS.md`
+- Siga estritamente a ordem das fases em `TASKS.md`.
+- A cada item concluído e validado, atualize `TASKS.md` marcando `[x]` no respectivo item.
+- Antes de encerrar qualquer fase, execute `php artisan test` e garanta que todos os testes passem.

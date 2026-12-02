@@ -1,0 +1,110 @@
+# AvaliaSaúde
+
+Sistema de Avaliação de Desempenho da Secretaria Municipal de Saúde. O projeto usa Laravel, Blade, Tailwind CSS, Alpine.js, Vite e MySQL, com autenticação nativa e foco em uso mobile-first.
+
+- **Repositório:** https://github.com/rayhenrique/avaliasaude
+- **Implantação:** [deploy.md](deploy.md) — instalação e atualização em VPS Hostinger com CloudPanel.
+
+## Stack
+
+- PHP 8.4.x
+- Laravel 13.x
+- MySQL 8.4.x (InnoDB)
+- Blade + Tailwind CSS 4 + Alpine.js 3 + Vite 8
+- GSAP 3 (animações da landing page)
+- PHPUnit 12
+
+## Requisitos
+
+- PHP 8.4 com as extensões exigidas pelo Laravel (`pdo_mysql`, `mbstring`, `openssl`, `xml`, `ctype`, `json`, `fileinfo`, `tokenizer`, entre outras).
+- Composer 2.
+- Node.js 22.12+ (ou 20.19+) e npm.
+- MySQL 8.4 em execução.
+
+A lista exata de extensões pode ser conferida com `composer check-platform-reqs`.
+
+## Instalação local
+
+```powershell
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+npm ci
+npm run build
+```
+
+Configure a conexão MySQL no `.env`:
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=avaliasaude
+DB_USERNAME=root
+DB_PASSWORD=
+DB_CHARSET=utf8mb4
+DB_COLLATION=utf8mb4_0900_ai_ci
+```
+
+`root` sem senha é **exceção exclusiva do ambiente local** (MySQL do WAMP em `127.0.0.1:3306`). Em produção/homologação use usuário dedicado, senha forte e privilégios restritos ao schema da aplicação.
+
+Os bancos `avaliasaude` (desenvolvimento) e `avaliasaude_test` (testes) devem existir antes das migrations, ambos com `utf8mb4` / `utf8mb4_0900_ai_ci`.
+
+Aplique as migrations no banco local:
+
+```powershell
+php artisan migrate
+```
+
+Não use seeders para popular o banco de desenvolvimento. Setores, cargos e funcionários são cadastrados manualmente pelo sistema.
+
+## Desenvolvimento
+
+```powershell
+php artisan serve
+npm run dev
+```
+
+Acesse `http://localhost:8000`.
+
+## Criação do primeiro Superadmin
+
+Com o banco da instalação configurado e as migrations aplicadas, abra um terminal interativo na raiz do projeto e execute:
+
+```powershell
+& 'C:\wamp64\bin\php\php8.4.15\php.exe' artisan app:bootstrap-superadmin
+```
+
+Informe o nome completo e o e-mail. Digite e confirme uma senha de pelo menos 12 caracteres nos prompts ocultos. O comando recusa a execução se já houver um Superadmin. Depois da criação, entre em `/login` com as credenciais escolhidas.
+
+## Testes
+
+```powershell
+php artisan test
+```
+
+A suíte usa o banco MySQL exclusivo `avaliasaude_test` (credenciais em `.env.testing`, criado a partir de `.env.testing.example` com `php artisan key:generate --env=testing`). O `phpunit.xml` força ambiente, driver, host, porta e schema; `tests/bootstrap.php` e `Tests\TestCase` bloqueiam a execução contra `avaliasaude`, bancos externos, produção, `DB_URL` ou configuração em cache.
+
+## Implantação
+
+O guia completo está em [deploy.md](deploy.md). Ele cobre CloudPanel, PHP 8.4, MySQL, SSL, primeira instalação, atualizações, backup, rollback e solução de problemas.
+
+O script de atualização da VPS é o [deploy.sh](deploy.sh):
+
+```bash
+./deploy.sh --check
+./deploy.sh
+CONFIRM_DB_BACKUP=YES ./deploy.sh --migrate
+```
+
+O deploy na VPS ainda não foi executado. O sistema não está publicado em produção.
+
+## Documentação
+
+- `docs/PRD.md` — requisitos de produto.
+- `docs/MVP-SCOPE.md` — escopo do MVP.
+- `docs/DATABASE-SCHEMA.md` — modelagem de dados.
+- `docs/LANDING-PAGE-SPEC.md` — design system e landing page.
+- `docs/TASKS.md` — plano de execução.
+- `docs/PROGRESS.md` — progresso e validações.
+- `AGENTS.md` — convenções de arquitetura e regras para agentes.

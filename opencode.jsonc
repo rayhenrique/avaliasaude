@@ -1,0 +1,158 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Modelo padrão: apenas modelos gratuitos do provedor OpenCode.
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "small_model": "opencode/mimo-v2.6-flash-free",
+  "default_agent": "build",
+  "enabled_providers": ["opencode"],
+
+  // Compactação automática para manter sessões longas dentro do contexto.
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 15000
+  },
+
+  // Laravel Boost via MCP. O PHP 8.4 é usado explicitamente para não depender
+  // da versão padrão do PATH (PHP 8.5).
+  "mcp": {
+    "laravel-boost": {
+      "type": "local",
+      "enabled": true,
+      "command": [
+        "C:/wamp64/bin/php/php8.4.15/php.exe",
+        "artisan",
+        "boost:mcp"
+      ]
+    }
+  },
+
+  // Permissões globais seguras. Regras posteriores vencem.
+  "permission": {
+    // Leitura: liberar o projeto, bloquear segredos.
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow",
+      "*.env.testing.example": "allow",
+      "*auth.json": "deny",
+      "*.pem": "deny",
+      "*.key": "deny"
+    },
+
+    // Escrita: pedir confirmação para arquivos de ambiente e segredos.
+    "edit": {
+      "*": "allow",
+      "*.env": "ask",
+      "*.env.*": "ask",
+      "*.env.example": "allow",
+      "*.env.testing.example": "allow",
+      "*auth.json": "ask",
+      "*.pem": "ask",
+      "*.key": "ask"
+    },
+
+    // Shell: perguntar por padrão; liberar inspeções e validações rotineiras.
+    "bash": {
+      "*": "ask",
+      "git status *": "allow",
+      "git diff *": "allow",
+      "git log *": "allow",
+      "git show *": "allow",
+      "git rev-parse *": "allow",
+      "git ls-files *": "allow",
+      "composer validate *": "allow",
+      "npm run build *": "allow",
+      "npm ls *": "allow",
+      "git push *": "ask",
+      "git reset --hard *": "deny",
+      "git clean *": "deny",
+      "rm *": "deny",
+      "Remove-Item *": "deny",
+      "del *": "deny",
+      "rmdir *": "deny",
+      "format *": "deny",
+      "shutdown *": "deny",
+      "Stop-Computer *": "deny",
+      "Restart-Computer *": "deny",
+      "mysql *": "deny",
+      "mysqladmin *": "deny",
+      "mysqldump *": "deny",
+      "*artisan migrate:fresh *": "deny",
+      "*artisan migrate:reset *": "deny",
+      "*artisan db:wipe *": "deny",
+      "*mysql.exe *": "deny",
+      "*mysqladmin.exe *": "deny",
+      "*mysqldump.exe *": "deny"
+    },
+
+    // Diretórios externos: perguntar, com exceções para ferramentas locais.
+    "external_directory": {
+      "*": "ask",
+      "C:/wamp64/bin/php/*": "allow",
+      "C:/ProgramData/ComposerSetup/*": "allow",
+      "C:/nvm4w/nodejs/*": "allow",
+      "C:/Program Files/Git/*": "allow",
+      "C:/Users/rayhe/AppData/Local/Temp/opencode/*": "allow"
+    },
+
+    // Ferramentas MCP do Laravel Boost: documentação liberada; banco, logs,
+    // escrita de regras e execução arbitrária exigem autorização explícita.
+    "laravel-boost_*": "ask",
+    "laravel-boost_search-docs": "allow",
+    "laravel-boost_get-absolute-url": "allow",
+    "laravel-boost_database-query": "ask",
+    "laravel-boost_database-schema": "ask",
+    "laravel-boost_database-connections": "ask",
+    "laravel-boost_read-log-entries": "ask",
+    "laravel-boost_browser-logs": "ask",
+    "laravel-boost_last-error": "ask",
+    "laravel-boost_record-rule": "ask",
+    "laravel-boost_tinker": "deny",
+
+    // Rede e subagentes exigem decisão explícita.
+    "webfetch": "ask",
+    "websearch": "ask",
+    "task": "deny",
+    "question": "allow",
+    "doom_loop": "ask",
+
+    // Skills: somente as três skills do projeto relacionadas à stack atual.
+    "skill": {
+      "*": "deny",
+      "laravel-best-practices": "allow",
+      "testing-best-practices": "allow",
+      "tailwindcss-development": "allow"
+    }
+  },
+
+  // Agentes internos e de trabalho usam somente modelos gratuitos.
+  "agent": {
+    "build": {
+      "model": "opencode/deepseek-v4.1-flash-free"
+    },
+    "plan": {
+      "model": "opencode/deepseek-v4.1-flash-free"
+    },
+    "general": {
+      "model": "opencode/deepseek-v4.1-flash-free"
+    },
+    "explore": {
+      "model": "opencode/mimo-v2.6-flash-free"
+    },
+    "title": {
+      "model": "opencode/mimo-v2.6-flash-free",
+      "permission": "deny"
+    },
+    "summary": {
+      "model": "opencode/mimo-v2.6-flash-free",
+      "permission": "deny"
+    },
+    "compaction": {
+      "model": "opencode/mimo-v2.6-flash-free",
+      "permission": "deny"
+    }
+  }
+}

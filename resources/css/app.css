@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+@import './interface.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-canvas: #f8fafc;
+    --color-line: #e2e8f0;
+
+    --color-brand: #0f766e;
+    --color-brand-hover: #115e59;
+    --color-brand-soft: #f0fdfa;
+    --color-accent: #0284c7;
+
+    --color-critical: #b91c1c;
+    --color-critical-soft: #fef2f2;
+    --color-critical-border: #fecaca;
+    --color-critical-badge: #dc2626;
+
+    --color-warning: #b45309;
+    --color-warning-soft: #fffbeb;
+    --color-warning-border: #fde68a;
+    --color-warning-badge: #d97706;
+
+    --color-good: #0369a1;
+    --color-good-soft: #f0f9ff;
+    --color-good-border: #bae6fd;
+    --color-good-badge: #0284c7;
+
+    --color-highlight: #047857;
+    --color-highlight-soft: #ecfdf5;
+    --color-highlight-border: #a7f3d0;
+    --color-highlight-badge: #059669;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        @apply bg-canvas font-sans text-slate-600 antialiased;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        @apply font-display text-slate-900;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}

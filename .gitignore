@@ -1,0 +1,54 @@
+*.log
+.DS_Store
+Thumbs.db
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+!.env.testing.example
+
+# Credenciais, certificados e chaves privadas
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Dumps, backups e bancos locais
+*.sql
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+
+# Editores e IDEs
+.phpactor.json
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.vscode
+/.zed
+
+# PHP / Composer
+/auth.json
+/.phpunit.cache
+/.pint.cache
+/.phpunit.result.cache
+/vendor
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+
+# Node e assets compilados
+/node_modules
+/coverage
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+
+# Storage
+/storage/*.key
+/storage/pail
